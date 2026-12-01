@@ -129,8 +129,9 @@ be observed statically. This is the wall that ends a black-box deobfuscation of 
 |---|---|
 | [`loader.original.luau`](loader.original.luau) | the uploaded file, untouched (reference/round-trip input) |
 | [`loader.pretty.luau`](loader.pretty.luau) | the same code with statement-level line splitting — 454 KB/1 line → 7,107 lines, real line numbers in traces |
+| [`loader.readable.luau`](loader.readable.luau) | **no ciphertext at all**: the 306,687-character base85 container replaced by a marker, key redacted. 7,128 lines, still parses (`luau-compile --null`), exists to be read |
 | [`payload.enc.bin`](payload.enc.bin) | the embedded payload after gsub-chain + base-85 unpack — 245,568 bytes, still encrypted |
-| ~~`license_key.txt`~~ | removed on request — the watermark key is *not* published; only its SHA-256 fingerprint is recorded (see §10) |
+| ~~`license_key.txt`~~ | removed on request — the watermark key is *not* published in the working tree; only its SHA-256 fingerprint is recorded (see §10, which also covers the copies still in git history) |
 | [`runtime_trace.txt`](runtime_trace.txt) | every external call the VM makes before the integrity gate, de-duplicated |
 | [`tools/prettify.py`](tools/prettify.py) | splitter used to produce the pretty file |
 | [`tools/harness.luau`](tools/harness.luau) + [`tools/runner.luau`](tools/runner.luau) | the fake-Roblox sandbox + payload dumper that produced `payload.enc.bin` |
@@ -220,17 +221,39 @@ luau /tmp/run.luau        # reproduces the integrity-gate crash in §4
 
 ---
 
-## 10. Key material policy (redaction)
+## 10. Key material policy (redaction) — action still required
 
-The Codium build writes a 106-character build/licence key (32-hex group, 8-char group,
-64-hex group, dash separated) to `getgenv().__zo`. That value is **not reproduced here**:
-`license_key.txt` was removed in the follow-up commit, and only a fingerprint is published so a
-build can still be identified without exposing the credential:
+The Codium build writes a 106-character build/licence key (32 hex + 8 alphanumeric + 64 hex,
+dash separated) to `getgenv().__zo`. It is required to be treated as a credential:
 
 ```
-sha256(getgenv().__zo value) = 674be57c622301bfe37da14a261b5be9184761d9b44d0eacbd8e9ee5c8c8831c
+sha256(value) = 674be57c622301bfe37da14a261b5be9184761d9b44d0eacbd8e9ee5c8c8831c
 ```
 
-The literal is still present in `loader.original.luau` / `loader.pretty.luau` because those are the
-original artefacts under analysis and are preserved unmodified — neither file should be published
-as-is. The key is not required by anything in this analysis, and no attempt was made to use it.
+History of this folder:
+
+| commit | what it did | key state |
+|---|---|---|
+| `81f561c` | first publish of the analysis | literal published in `loader.original.luau` and `loader.pretty.luau` |
+| `5f59058` | "redact the key" | only deleted `license_key.txt`; both loader files still carried the literal |
+| *this commit* | real redaction | literal replaced by `"REDACTED-see-REPORT.md-section-10"` in both files; `grep` over the working tree finds no copy |
+
+**The key is still in the git history** (`81f561c` … `5f59058`) and in every clone or fork made
+since. It has to be considered compromised:
+
+1. rotate/invalidate that build key at Codium — that is the only step that actually ends the
+   exposure;
+2. do not treat a history rewrite as a fix; clones and caches already have the bytes.
+
+Nothing in this analysis used the key: no request ever carried it, and the sandbox stopped before
+the VM reached its gate. `dev/tools/check.sh` now fails if a licence-shaped literal
+(`32hex-8-64hex`) or a long `__zo` assignment is ever committed again.
+
+### What "deobfuscated" does and does not mean here
+
+`loader.readable.luau` is the loader with every encrypted byte removed: no container, no key, only
+Lua that can be read. What it still is *not* is the protected program. That program exists only as
+245,568 bytes of block-encrypted VM bytecode (`payload.enc.bin`), decrypted inside the executing VM
+and interpreted instruction by instruction; it never passes through `loadstring`, so there is no
+static step that turns it back into source. The two routes that could are described in §6, and both
+require running the build — one in a real executor.

@@ -20,7 +20,7 @@ files=$(find dev -name '*.luau' | sort)
 fragments=$(find dev/deploy -name '*.lua' 2>/dev/null | sort)
 status=0
 
-echo "== 1/4 analyzer =="
+echo "== 1/5 analyzer =="
 out=$("$LUAU_ANALYZE" $files 2>&1)
 if [ -n "$out" ]; then
     echo "$out"
@@ -31,7 +31,7 @@ else
 fi
 
 echo
-echo "== 2/4 compile =="
+echo "== 2/5 compile =="
 for f in $files $fragments; do
     if ! "$LUAU_COMPILE" --null "$f" >/dev/null 2>/tmp/luau-compile.err; then
         echo "compile failure: $f"
@@ -42,7 +42,7 @@ done
 [ "$status" -eq 0 ] && echo "clean"
 
 echo
-echo "== 3/4 boundary rule =="
+echo "== 3/5 boundary rule =="
 # core/ and net/ are engine-agnostic: no Roblox/executor globals, no wall clock,
 # no scheduler. Comments and strings are ignored by the checker.
 if ! python3 dev/tools/boundary.py dev/src/marvin/core/*.luau dev/src/marvin/net/*.luau; then
@@ -53,7 +53,19 @@ else
 fi
 
 echo
-echo "== 4/4 unit tests =="
+echo "== 4/5 secrets scan =="
+# A Codium build key is 32hex-8alnum-64hex; a long __zo assignment is the same thing.
+leaks=$(git grep -nIE '[0-9a-f]{32}-[0-9a-zA-Z]{6,10}-[0-9a-f]{64}|__zo\s*=\s*"[0-9a-f]{20,}' -- . 2>/dev/null || true)
+if [ -n "$leaks" ]; then
+    echo "$leaks"
+    echo "licence-shaped literal in the tree -- redact it before committing"
+    status=1
+else
+    echo "clean"
+fi
+
+echo
+echo "== 5/5 unit tests =="
 if ! "$LUAU" dev/tests/run.luau; then
     status=1
 fi
