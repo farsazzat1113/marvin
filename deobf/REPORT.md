@@ -183,6 +183,13 @@ If the goal is simply "give me readable code for this build", the fastest correc
 
 ---
 
+## 7b. Where to start reading
+
+`deobf/README.md` is the index: which file is readable, which is still ciphertext, the exact
+numbers to check, the one-paste route A tool (`tools/deobf_autorun.lua`) and
+`tools/verify.py`, which re-checks this whole folder (hashes, redaction, absence of ciphertext,
+compilation) in one command.
+
 ## 8. Reproduction
 
 Everything below is deterministic and offline (no network, no Roblox).
