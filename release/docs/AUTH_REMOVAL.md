@@ -52,14 +52,16 @@ Requirement 9 and standing preservation constraints:
 
 | Artifact | Scripts | Bytes | sha256 |
 |---|---|---|---|
-| `package/MarvinFinderRelease-v2.rbxlx` (**current**) | 28 | 156,123 | `b04dd98a6724db11c87b3fa44aa249683388c84cfd72fe92d23e6a987c980428` |
-| `package/MarvinFinderCompat.rbxmx` (rebuilt in place) | 28 | 156,285 | `a041a197ac0897d9252e6fe8fed7145e84f4fd382096fdd32422eafa2267f402` |
+| `package/MarvinFinderRelease-v2.rbxlx` (**current**) | 28 | 156,126 | `5e0475b32f06505fa80825554570fb414c0209d07f87e68dc0ec10ef90bd427b` |
+| `package/MarvinFinderCompat.rbxmx` (rebuilt in place) | 28 | 156,288 | `6aeeea0488a8cf2e8e41684b9ef62139aec33e243a38c5d4fcd74bca6ceee140` |
 | `package/MarvinFinderRelease.rbxlx` (v1, frozen) | 29 | 156,724 | `38535a59…` (unchanged) |
 | `package/MarvinDiagnostics.rbxmx` (unchanged) | 2 | 14,360 | `8a86707e…` |
 
-v2 differs from v1 solely by the absence of `net/keys` (29 → 28 embedded
-scripts); every remaining script is byte-identical to v1 (round-trip
-verified against `release/src` by the build tool).
+v2 differs from v1 by the absence of `net/keys` (29 → 28 embedded
+scripts); a later runtime-preparation pass also corrected a CLI fallback
+require path in `MemoryStoreDirectory` (dead in Roblox, wrong on disk).
+Every other script is byte-identical to v1 (round-trip verified against
+`release/src` by the build tool).
 
 ## 4. Repo-wide verification of removal (actual searches)
 

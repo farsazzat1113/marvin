@@ -10,8 +10,8 @@ just see the panel; consent is off by default for everyone.
 `release/package/MarvinFinderRelease-v2.rbxlx` — a ready-to-open XML place
 file:
 
-- bytes: 156,123
-- sha256: `b04dd98a6724db11c87b3fa44aa249683388c84cfd72fe92d23e6a987c980428`
+- bytes: 156,126
+- sha256: `5e0475b32f06505fa80825554570fb414c0209d07f87e68dc0ec10ef90bd427b`
 - generated deterministically by `release/tools/build_place.py` from
   `release/src` + `release/default.project.json`; verified to embed all 28
   scripts byte-identically (26 ModuleScripts, 1 server Script, 1 client
@@ -37,8 +37,8 @@ file:
 **Option B — insertable model into your existing place**
 
 `release/package/MarvinFinderCompat.rbxmx` — the same 28 byte-identical
-scripts as an insertable model (bytes: 156,285; sha256
-`a041a197ac0897d9252e6fe8fed7145e84f4fd382096fdd32422eafa2267f402`).
+scripts as an insertable model (bytes: 156,288; sha256
+`6aeeea0488a8cf2e8e41684b9ef62139aec33e243a38c5d4fcd74bca6ceee140`).
 Use this when you already have a place file:
 
 1. Explorer → right-click **Workspace** → **Insert from File** → select

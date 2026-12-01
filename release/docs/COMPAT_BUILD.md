@@ -87,8 +87,8 @@ platform rules the code already handles with documented degradation.
 | Artifact | Format | Bytes | sha256 |
 |---|---|---|---|
 | `package/MarvinFinderRelease.rbxlx` (original v1, **frozen — never regenerated**) | XML place | 156,724 | `38535a59a7d0863242f31be192262f5b7c8781a4153d88b498692f72f9ce7508` |
-| `package/MarvinFinderRelease-v2.rbxlx` (**current**: no key module, 28 scripts) | XML place | 156,123 | `b04dd98a6724db11c87b3fa44aa249683388c84cfd72fe92d23e6a987c980428` |
-| `package/MarvinFinderCompat.rbxmx` (insertable model, rebuilt from current src) | XML model | 156,285 | `a041a197ac0897d9252e6fe8fed7145e84f4fd382096fdd32422eafa2267f402` |
+| `package/MarvinFinderRelease-v2.rbxlx` (**current**: no key module, 28 scripts) | XML place | 156,126 | `5e0475b32f06505fa80825554570fb414c0209d07f87e68dc0ec10ef90bd427b` |
+| `package/MarvinFinderCompat.rbxmx` (insertable model, rebuilt from current src) | XML model | 156,288 | `6aeeea0488a8cf2e8e41684b9ef62139aec33e243a38c5d4fcd74bca6ceee140` |
 
 The `.rbxmx` embeds **byte-identical sources** (round-trip verified against
 `release/src`; 28 scripts after the auth-removal pass) in an insertable

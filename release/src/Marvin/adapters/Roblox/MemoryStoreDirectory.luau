@@ -10,7 +10,7 @@
 -- cursor guards the legacy feed pager had (UNKNOWN.lua:2400-2482), applied
 -- to the owner's own MemoryStore directory instead of a third-party feed.
 local MemoryStoreService = game:GetService("MemoryStoreService")
-local feedpages = require(if script then script.Parent.Parent.Parent.core.feedpages else "../core/feedpages")
+local feedpages = require(if script then script.Parent.Parent.Parent.core.feedpages else "../../core/feedpages")
 local map = MemoryStoreService:GetHashMap("MarvinPublicDirectory_v1")
 local MAX_PAGES = 4
 
