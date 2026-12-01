@@ -1,0 +1,2872 @@
+<?xml version="1.0" encoding="utf-8"?>
+<roblox version="4">
+	<Meta name="ExplicitAutoJoints">true</Meta>
+	<External>null</External>
+	<External>nil</External>
+	<Item class="ReplicatedStorage" referent="RBX0">
+		<Properties>
+			<string name="Name">ReplicatedStorage</string>
+		</Properties>
+		<Item class="Folder" referent="RBX1">
+			<Properties>
+				<string name="Name">Marvin</string>
+			</Properties>
+			<Item class="Folder" referent="RBX2">
+				<Properties>
+					<string name="Name">adapters</string>
+				</Properties>
+				<Item class="ModuleScript" referent="RBX3">
+					<Properties>
+						<string name="Name">FieldSource</string>
+						<ProtectedString name="Source">--!nonstrict
+-- Only objects intentionally tagged by the experience owner and already
+-- replicated to the caller are considered. No game-private modules are read.
+local FieldSource = {}
+FieldSource.TAG = "MarvinObservable"
+FieldSource.LIMIT = 500
+
+function FieldSource.collect(collection: any, world: any): { any }
+    local ok, tagged = pcall(function() return collection:GetTagged(FieldSource.TAG) end)
+    if not ok or type(tagged) ~= "table" or world == nil then error("scan_source_unavailable", 0) end
+    local records = {}
+    for index, object in ipairs(tagged) do
+        if index &gt; FieldSource.LIMIT + 1 then break end
+        local success, result = pcall(function()
+            if not object:IsDescendantOf(world) then return false end
+            return {
+                id = object:GetAttribute("MarvinId"),
+                name = object:GetAttribute("MarvinName") or object.Name,
+                displayedRate = object:GetAttribute("MarvinDisplayedRate"),
+                baseRate = object:GetAttribute("MarvinBaseRate"),
+                mutationMultiplier = object:GetAttribute("MarvinMultiplier"),
+                mutation = object:GetAttribute("MarvinMutation"),
+                rarityTier = object:GetAttribute("MarvinRarity"),
+            }
+        end)
+        table.insert(records, success and result or false)
+    end
+    return records
+end
+return FieldSource
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="Folder" referent="RBX4">
+					<Properties>
+						<string name="Name">Roblox</string>
+					</Properties>
+					<Item class="ModuleScript" referent="RBX5">
+						<Properties>
+							<string name="Name">MemoryStoreDirectory</string>
+							<ProtectedString name="Source">--!nonstrict
+-- Concrete store adapter over MemoryStoreService hash maps, used by the
+-- server only. Contract with SharedService: failures throw (Roblox async
+-- APIs do); success returns nothing. Values are plain validated tables, so
+-- no custom serialisation is needed. Entries expire under their TTL even if
+-- removal fails. Note: ListItemsAsync is unordered and can be unreliable in
+-- Studio play-tests; verify directory behaviour on live servers.
+local MemoryStoreService = game:GetService("MemoryStoreService")
+local map = MemoryStoreService:GetHashMap("MarvinPublicDirectory_v1")
+local MAX_PAGES = 4
+
+local MemoryStoreDirectory = {}
+
+function MemoryStoreDirectory.set(key: string, row: any, ttl: number)
+    map:SetAsync(key, row, ttl)
+end
+
+function MemoryStoreDirectory.get(key: string): any
+    return map:GetAsync(key)
+end
+
+function MemoryStoreDirectory.remove(key: string)
+    map:RemoveAsync(key)
+end
+
+function MemoryStoreDirectory.list(limit: number): { any }
+    local out = {}
+    local pages = map:ListItemsAsync(math.max(1, math.min(100, limit)))
+    for _ = 1, MAX_PAGES do
+        for _, entry in ipairs(pages:GetCurrentPage()) do
+            if type(entry) == "table" and entry.key ~= nil then
+                table.insert(out, { key = entry.key, value = entry.value })
+                if #out &gt;= limit then return out end
+            end
+        end
+        if pages.IsFinished then break end
+        pages:AdvanceToNextPageAsync()
+    end
+    return out
+end
+
+return MemoryStoreDirectory
+</ProtectedString>
+						</Properties>
+					</Item>
+					<Item class="ModuleScript" referent="RBX6">
+						<Properties>
+							<string name="Name">OwnerConfig</string>
+							<ProtectedString name="Source">--!nonstrict
+-- Owner-controlled capability switches for THIS experience's servers.
+-- These are separate from each player's own consent: a capability enabled
+-- here still does nothing until a player opts in, and player consent can
+-- never enable a capability the owner disabled.
+--
+--   allowRead     players may read the public directory after opting in
+--   allowPublish  this server may broadcast its tagged eggs after a player
+--                 opts in to sharing (OFF by default: publishing is the
+--                 privacy-sensitive direction)
+--   allowJoin     players may request a teleport to a listed public server
+return {
+    allowRead = true,
+    allowPublish = false,
+    allowJoin = true,
+    publishIntervalSeconds = 15,
+}
+</ProtectedString>
+						</Properties>
+					</Item>
+					<Item class="ModuleScript" referent="RBX7">
+						<Properties>
+							<string name="Name">TeleportAdapter</string>
+							<ProtectedString name="Source">--!nonstrict
+-- TeleportService adapter. ServerInstanceId targets a specific PUBLIC server
+-- instance of the owner's own place. If that server has shut down or is full,
+-- Roblox may send the player to a different/new public server instead, and a
+-- nonthrowing TeleportAsync only means the request was accepted -- callers
+-- must keep reporting "issued, not arrived".
+local TeleportService = game:GetService("TeleportService")
+
+local TeleportAdapter = {}
+
+function TeleportAdapter.forPlace(placeId: number)
+    assert(type(placeId) == "number" and placeId &gt; 0, "placeId required")
+    return function(player: any, jobId: string)
+        assert(player ~= nil and player:IsA("Player"), "player required")
+        assert(type(jobId) == "string" and #jobId == 36, "jobId required")
+        local options = Instance.new("TeleportOptions")
+        options.ServerInstanceId = jobId
+        TeleportService:TeleportAsync(placeId, { player }, options)
+    end
+end
+
+return TeleportAdapter
+</ProtectedString>
+						</Properties>
+					</Item>
+				</Item>
+			</Item>
+			<Item class="Folder" referent="RBX8">
+				<Properties>
+					<string name="Name">core</string>
+				</Properties>
+				<Item class="ModuleScript" referent="RBX9">
+					<Properties>
+						<string name="Name">config</string>
+						<ProtectedString name="Source">--!nonstrict
+-- Versioned, session-only preferences. Consent is deliberately not a preference.
+-- Derived from the development foundation at 3a478333; the original is kept
+-- under reference/foundation for its unchanged baseline tests.
+local util = require(if script then script.Parent.util else "./util")
+
+local config = {}
+config.SCHEMA_VERSION = 2
+config.DEFAULTS = {
+    schemaVersion = 2,
+    autoExecute = false, -- retired, cannot be enabled
+    autoJoin = false, -- session action only; never restored from a profile
+    myServer = true,
+    minRank = 0,
+    rarityMenu = "mythic-up-v1",
+    serversMinValue = 1e9,
+    autoJoinMinValue = 1e9,
+    sizeFactor = 1,
+    sizePercent = 100,
+    panel = { 0.5, 0, 0.5, 0 },
+    icon = { 0.02, 0, 0.1, 0 },
+    highContrast = false,
+    reduceMotion = true,
+}
+
+local function warning(warnings, field, code)
+    -- Never include untrusted values; profiles can contain unexpected secrets.
+    table.insert(warnings, { field = field, code = code })
+end
+
+local function coordinates(value, field, warnings)
+    if type(value) ~= "table" or #value ~= 4 then
+        warning(warnings, field, "shape")
+        return nil
+    end
+    local out = {}
+    for i = 1, 4 do
+        local n = util.tonumberSafe(value[i])
+        if n == nil then
+            warning(warnings, field, "type")
+            return nil
+        end
+        -- UDim scale and pixel offset have different units.
+        local lower, upper = -2, 3
+        if i % 2 == 0 then lower, upper = -5000, 5000 end
+        out[i] = util.clamp(n, lower, upper)
+        if out[i] ~= n then warning(warnings, field, "range") end
+    end
+    return out
+end
+
+function config.validate(raw: any): any
+    local out = util.deepCopy(config.DEFAULTS)
+    local warnings = {}
+    if type(raw) ~= "table" then
+        if raw ~= nil then warning(warnings, "root", "type") end
+        return { config = out, warnings = warnings }
+    end
+    local version = raw.schemaVersion
+    if version ~= nil then
+        version = util.tonumberSafe(version)
+        if version == nil or version &lt; 1 or version &gt; config.SCHEMA_VERSION then
+            warning(warnings, "schemaVersion", "unsupported")
+            return { config = out, warnings = warnings }
+        end
+    end
+    local function bool(field)
+        if raw[field] == nil then return end
+        if type(raw[field]) == "boolean" then
+            out[field] = raw[field]
+        else
+            warning(warnings, field, "type")
+        end
+    end
+    local function number(field, lo, hi, integer)
+        if raw[field] == nil then return end
+        local value = util.tonumberSafe(raw[field])
+        if value == nil then
+            warning(warnings, field, "type")
+            return
+        end
+        local checked = util.clamp(value, lo, hi)
+        if integer then checked = math.floor(checked) end
+        if checked ~= value then warning(warnings, field, "range") end
+        out[field] = checked
+    end
+    bool("myServer")
+    bool("highContrast")
+    bool("reduceMotion")
+    number("minRank", 0, 10, true)
+    number("serversMinValue", 1e9, 50e9, false)
+    number("autoJoinMinValue", 1e9, 50e9, false)
+    number("sizeFactor", 0.75, 1.25, false)
+    number("sizePercent", 75, 125, false)
+    if raw.rarityMenu ~= nil and raw.rarityMenu ~= out.rarityMenu then
+        warning(warnings, "rarityMenu", "unsupported")
+    end
+    if raw.panel ~= nil then out.panel = coordinates(raw.panel, "panel", warnings) or out.panel end
+    if raw.icon ~= nil then out.icon = coordinates(raw.icon, "icon", warnings) or out.icon end
+    for _, field in ipairs({ "autoExecute", "autoJoin", "readFeed", "shareServer", "telemetry" }) do
+        if raw[field] ~= nil and raw[field] ~= false then warning(warnings, field, "not-restored") end
+    end
+    for key in pairs(raw) do
+        if type(key) == "string" and config.DEFAULTS[key] == nil
+            and key ~= "readFeed" and key ~= "shareServer" and key ~= "telemetry" then
+            -- Do not echo unknown key names: they might themselves contain secrets.
+            warning(warnings, "unknown", "ignored")
+        end
+    end
+    return { config = out, warnings = warnings }
+end
+
+function config.migrate(raw: any): any
+    -- Produce only recognized, validated fields; all network and execution flags
+    -- remain off, including v1's default-on autoExecute and stale autoJoin.
+    return config.validate(raw).config
+end
+
+function config.load(text: string?, codec: any): any
+    if text == nil or text == "" then return config.validate(nil) end
+    if type(text) ~= "string" or #text &gt; 16384 or type(codec) ~= "table"
+        or type(codec.decode) ~= "function" then
+        local result = config.validate(nil)
+        result.error = "invalid profile or codec"
+        return result
+    end
+    local ok, decoded = pcall(codec.decode, text)
+    if not ok or type(decoded) ~= "table" then
+        local result = config.validate(nil)
+        result.error = "profile decode failed"
+        return result
+    end
+    return config.validate(decoded)
+end
+
+function config.encode(raw: any): any
+    return config.validate(raw).config
+end
+
+-- Optional injected storage for hosts that explicitly supply one. The shipped
+-- Studio application does not supply a persistence adapter or perform I/O here.
+function config.store(io: any, name: string, raw: any, codec: any): (boolean, string?)
+    if type(io) ~= "table" or type(io.write) ~= "function" or type(io.read) ~= "function" then
+        return false, "storage with read-back unavailable"
+    end
+    if type(name) ~= "string" or #name &gt; 100 or type(codec) ~= "table" or type(codec.encode) ~= "function" then
+        return false, "invalid storage arguments"
+    end
+    local encoded, payload = pcall(codec.encode, config.encode(raw))
+    if not encoded or type(payload) ~= "string" or #payload &gt; 16384 then
+        return false, "profile encode failed"
+    end
+    local called, written = pcall(io.write, name, payload)
+    if not called or written ~= true then return false, "profile write failed" end
+    local read, back = pcall(io.read, name)
+    if not read or back ~= payload then return false, "profile read-back mismatch" end
+    return true, nil
+end
+
+function config.diff(a: any, b: any): { string }
+    local changed = {}
+    for _, key in ipairs(util.sortedKeys(config.DEFAULTS)) do
+        if not util.deepEqual(a and a[key], b and b[key]) then table.insert(changed, key) end
+    end
+    return changed
+end
+
+return config
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX10">
+					<Properties>
+						<string name="Name">log</string>
+						<ProtectedString name="Source">--!nonstrict
+-- Bounded logger: only event codes and explicitly safe aggregate fields pass
+-- the sink boundary. Never pass raw exceptions or records to this logger.
+local ratelimit = require(if script then script.Parent.ratelimit else "./ratelimit")
+local util = require(if script then script.Parent.util else "./util")
+local log = {}
+log.LEVELS = { debug = 10, info = 20, warn = 30, error = 40 }
+local SAFE_FIELDS = { count = true, rejected = true, duplicates = true, durationMs = true }
+local SAFE_CODES = {
+    scan_complete = true, scan_failed = true, feed_failed = true,
+    feed_received = true, share_failed = true, join_requested = true,
+    join_failed = true, rate_limited = true, invalid_event = true,
+}
+
+function log.new(options: any?)
+    local opts = options or {}
+    local self = {
+        sink = type(opts.sink) == "function" and opts.sink or nil,
+        minLevel = log.LEVELS[opts.level or "info"] or log.LEVELS.info,
+        limiter = ratelimit.RateLimiter.new(opts.ratePerSecond or 5, opts.burst or 10),
+        now = type(opts.now) == "function" and opts.now or function() return 0 end,
+        suppressed = 0,
+    }
+    function self:write(level: string, code: string, fields: any?)
+        local severity = log.LEVELS[level]
+        if not severity or severity &lt; self.minLevel then return false end
+        if type(code) ~= "string" or SAFE_CODES[code] ~= true then
+            code = "invalid_event"
+        end
+        if not self.limiter:allow(self.now(), 1) then
+            self.suppressed += 1
+            return false
+        end
+        local safe = {}
+        if type(fields) == "table" then
+            for name in pairs(SAFE_FIELDS) do
+                local value = util.tonumberSafe(fields[name])
+                if value ~= nil and math.abs(value) &lt;= 1e12 then safe[name] = value end
+            end
+        end
+        if self.sink then
+            local ok = pcall(self.sink, "[" .. string.upper(level) .. "] " .. code, level, safe)
+            if not ok then return false end
+        end
+        return true
+    end
+    function self:debug(code, fields) return self:write("debug", code, fields) end
+    function self:info(code, fields) return self:write("info", code, fields) end
+    function self:warn(code, fields) return self:write("warn", code, fields) end
+    function self:error(code, fields) return self:write("error", code, fields) end
+    function self:drainSuppressed()
+        local value = self.suppressed
+        self.suppressed = 0
+        return value
+    end
+    return self
+end
+
+-- Raw error text can contain URLs, tokens or private data. Report category only.
+function log.describeError(_err: any, _limit: number?): string
+    return "operation_failed"
+end
+return log
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX11">
+					<Properties>
+						<string name="Name">parse</string>
+						<ProtectedString name="Source">--!nonstrict
+--[[
+    marvin/core/parse.luau
+    One canonical parser/formatter for in-game value strings.
+
+    Why this exists: the production script currently contains four divergent
+    implementations of "read a number out of a text field" --
+        parseValue        (line ~3869, suffixes k/m/b/t/qa/qi, accepts "$" and commas)
+        parseServersMinValue (line ~2217, only "1..50" + "B")
+        parseAutoJoinMinValue (line ~2245, only "1..50" + "B")
+        money/displayedRate/computedRate (line ~188..213, display only)
+    They disagree on commas, whitespace, "$", upper/lower case and on what
+    "1e9" means. This module is the single source of truth.
+
+    Contract:
+        parseValue("1.5B")      -&gt; 1500000000
+        parseValue("$1,200")    -&gt; 1200
+        parseValue("2.5 t")     -&gt; 2500000000000
+        parseValue("1e9")       -&gt; 1000000000
+        parseValue("abc")       -&gt; nil, "not a number"
+        formatCompact(1.5e9)    -&gt; "1.5B"
+        formatMoney(1.5e9)      -&gt; "$1.5B"
+]]
+
+local util = require(if script then script.Parent.util else "./util")
+
+local parse = {}
+
+-- Suffix multipliers, in the order the game prints them.
+local SUFFIXES = {
+    k = 1e3,
+    m = 1e6,
+    b = 1e9,
+    t = 1e12,
+    qa = 1e15,
+    qi = 1e18,
+}
+
+-- Display order, largest first.
+local DISPLAY = {
+    { suffix = "Qi", factor = 1e18 },
+    { suffix = "Qa", factor = 1e15 },
+    { suffix = "T", factor = 1e12 },
+    { suffix = "B", factor = 1e9 },
+    { suffix = "M", factor = 1e6 },
+    { suffix = "K", factor = 1e3 },
+}
+
+parse.SUFFIXES = SUFFIXES
+parse.MAX_VALUE = 9e18 -- operational display limit, not a claim of integer precision
+
+--- Strip decoration that is never part of the number: currency signs,
+--- thousands separators, surrounding whitespace and non-breaking spaces.
+function parse.clean(text: string): string
+    local s = string.gsub(text, "\194\160", " ") -- NBSP
+    s = string.gsub(s, "^%s+", "")
+    s = string.gsub(s, "%s+$", "")
+    s = string.gsub(s, "^%$", "")
+    s = string.gsub(s, ",", "")
+    s = string.gsub(s, "%s+", "") -- "1.5 B" and "1.5B" are the same value
+    return s
+end
+
+--- Parse a value string into a number.
+--- Returns (value, nil) on success, or (nil, reason) on failure.
+function parse.parseValue(text: any): (number?, string?)
+    if type(text) == "number" then
+        if not util.isFinite(text) then return nil, "not finite" end
+        if math.abs(text) &gt; parse.MAX_VALUE then return nil, "value too large" end
+        return text, nil
+    end
+    if type(text) ~= "string" then
+        return nil, "not a string"
+    end
+    if #text &gt; 128 or string.match(text, "%d%s+%d") then
+        return nil, "invalid number"
+    end
+
+    local cleaned = parse.clean(text)
+    if cleaned == "" then
+        return nil, "empty"
+    end
+
+    -- Plain numbers and exponents first: "10", "1.5", "1e9", "-2.25E+10".
+    local plain = util.tonumberSafe(cleaned)
+    if plain ~= nil then
+        if math.abs(plain) &gt; parse.MAX_VALUE then
+            return nil, "value too large"
+        end
+        return plain, nil
+    end
+
+    -- "&lt;number&gt;&lt;suffix&gt;", suffix being k/m/b/t/qa/qi in any case.
+    local numberPart, suffixPart = string.match(cleaned, "^([+-]?%d*%.?%d+)(%a+)$")
+    if numberPart == nil then
+        return nil, "not a number"
+    end
+
+    local factor = SUFFIXES[string.lower(suffixPart)]
+    if factor == nil then
+        return nil, "unknown suffix '" .. suffixPart .. "'"
+    end
+
+    local base = tonumber(numberPart)
+    if base == nil or not util.isFinite(base) then
+        return nil, "not a number"
+    end
+
+    local value = base * factor
+    if math.abs(value) &gt; parse.MAX_VALUE then
+        return nil, "value too large"
+    end
+    return value, nil
+end
+
+--- Parse a value that the UI constrains to a range (the "1B .. 50B" inputs).
+--- Returns (value, nil) or (nil, reason). Reasons are user-presentable.
+function parse.parseBounded(text: any, minValue: number, maxValue: number): (number?, string?)
+    local value, reason = parse.parseValue(text)
+    if value == nil then
+        return nil, reason
+    end
+    if value &lt; minValue or value &gt; maxValue then
+        return nil, "out of range"
+    end
+    return value, nil
+end
+
+-- Trim trailing zeros of a fixed-decimal string: "1.50" -&gt; "1.5", "2.00" -&gt; "2".
+local function trimZeros(s: string): string
+    if string.find(s, ".", 1, true) == nil then
+        return s
+    end
+    local trimmed = string.gsub(s, "0+$", "")
+    trimmed = string.gsub(trimmed, "%.$", "")
+    if trimmed == "" or trimmed == "-" then
+        return "0"
+    end
+    return trimmed
+end
+
+--- Compact display: 1500000000 -&gt; "1.5B", 999 -&gt; "999", 0 -&gt; "0".
+--- Values below 1000 are printed as integers; above, at most 2 decimals.
+function parse.formatCompact(value: any): string
+    local n = util.tonumberSafe(value)
+    if n == nil then
+        return "0"
+    end
+    if n == 0 then
+        return "0"
+    end
+    local sign = ""
+    if n &lt; 0 then
+        sign = "-"
+        n = -n
+    end
+    for _, entry in ipairs(DISPLAY) do
+        if n &gt;= entry.factor then
+            local scaled = n / entry.factor
+            local text = trimZeros(string.format("%.2f", scaled))
+            return sign .. text .. entry.suffix
+        end
+    end
+    return sign .. trimZeros(string.format("%.2f", n))
+end
+
+--- Currency display: 1500000000 -&gt; "$1.5B"; 12 -&gt; "$12"; 1234 -&gt; "$1.23K".
+function parse.formatMoney(value: any): string
+    return "$" .. parse.formatCompact(value)
+end
+
+--- Percentage display with a maximum of 2 decimals: 0.1234 -&gt; "12.34%".
+function parse.formatPercent(ratio: any): string
+    local n = util.tonumberSafe(ratio)
+    if n == nil then
+        return "0%"
+    end
+    return trimZeros(string.format("%.2f", n * 100)) .. "%"
+end
+
+--- Signed delta display used by the ticker: 1.5e9 -&gt; "+1.5B", -2e6 -&gt; "-2M".
+function parse.formatDelta(delta: any): string
+    local n = util.tonumberSafe(delta)
+    if n == nil or n == 0 then
+        return "0"
+    end
+    local text = parse.formatCompact(n)
+    if n &gt; 0 then
+        return "+" .. text
+    end
+    return text
+end
+
+return parse
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX12">
+					<Properties>
+						<string name="Name">ratelimit</string>
+						<ProtectedString name="Source">--!nonstrict
+-- Token bucket and bounded debounce with caller-supplied monotonic clocks.
+local util = require(if script then script.Parent.util else "./util")
+local RateLimiter = {}
+RateLimiter.__index = RateLimiter
+
+function RateLimiter.new(ratePerSecond: number, burst: number?)
+    local rate = util.clamp(util.tonumberSafe(ratePerSecond) or 1, 0.0001, 10000)
+    local capacity = util.clamp(util.tonumberSafe(burst) or rate, 1, 10000)
+    return setmetatable({ rate = rate, capacity = capacity, tokens = capacity, updatedAt = nil }, RateLimiter)
+end
+
+function RateLimiter:refill(now: number)
+    if not util.isFinite(now) then return end
+    if self.updatedAt == nil then self.updatedAt = now; return end
+    local elapsed = now - self.updatedAt
+    if elapsed &lt;= 0 then return end
+    self.tokens = math.min(self.capacity, self.tokens + elapsed * self.rate)
+    self.updatedAt = now
+end
+
+function RateLimiter:allow(now: number, cost: number?): boolean
+    local amount = cost == nil and 1 or cost
+    if not util.isFinite(now) or not util.isFinite(amount) or amount &lt;= 0 or amount &gt; self.capacity then
+        return false
+    end
+    self:refill(now)
+    if self.tokens &lt; amount then return false end
+    self.tokens -= amount
+    return true
+end
+
+function RateLimiter:retryAfter(now: number, cost: number?): number
+    local amount = cost == nil and 1 or cost
+    if not util.isFinite(now) or not util.isFinite(amount) or amount &lt;= 0 or amount &gt; self.capacity then
+        return math.huge
+    end
+    self:refill(now)
+    return math.max(0, (amount - self.tokens) / self.rate)
+end
+
+local Debouncer = {}
+Debouncer.__index = Debouncer
+function Debouncer.new(windowSeconds: number)
+    return setmetatable({ window = util.clamp(util.tonumberSafe(windowSeconds) or 0, 0, 3600), lastRun = {}, maxKeys = 256 }, Debouncer)
+end
+function Debouncer:shouldRun(now: number, key: string?): boolean
+    local k = key or "default"
+    if not util.isFinite(now) or type(k) ~= "string" or #k &gt; 128 then return false end
+    local last = self.lastRun[k]
+    if last ~= nil and now - last &lt; self.window then return false end
+    if last == nil then
+        local count, oldestKey, oldest = 0, nil, math.huge
+        for item, at in pairs(self.lastRun) do
+            if now - at &gt;= self.window then
+                self.lastRun[item] = nil
+            else
+                count += 1
+                if at &lt; oldest then oldest, oldestKey = at, item end
+            end
+        end
+        if count &gt;= self.maxKeys and oldestKey then self.lastRun[oldestKey] = nil end
+    end
+    self.lastRun[k] = now
+    return true
+end
+function Debouncer:reset(key: string?) self.lastRun[key or "default"] = nil end
+return { RateLimiter = RateLimiter, Debouncer = Debouncer }
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX13">
+					<Properties>
+						<string name="Name">ringbuffer</string>
+						<ProtectedString name="Source">--!nonstrict
+-- Fixed capacity for both entries and the optional dedupe index.
+local util = require(if script then script.Parent.util else "./util")
+local RingBuffer = {}
+RingBuffer.__index = RingBuffer
+
+function RingBuffer.new(capacity: number?)
+    local cap = math.floor(util.clamp(util.tonumberSafe(capacity) or 200, 1, 10000))
+    return setmetatable({ capacity = cap, items = table.create(cap), head = 1, count = 0, _seen = {} }, RingBuffer)
+end
+function RingBuffer:push(value: any)
+    if value == nil then return end
+    if self.count &lt; self.capacity then
+        self.items[(self.head + self.count - 1) % self.capacity + 1] = value
+        self.count += 1
+    else
+        self.items[self.head] = value
+        self.head = self.head % self.capacity + 1
+    end
+end
+function RingBuffer:len(): number return self.count end
+function RingBuffer:toArray(): { any }
+    local out = table.create(self.count)
+    for i = 0, self.count - 1 do out[#out + 1] = self.items[(self.head + i - 1) % self.capacity + 1] end
+    return out
+end
+function RingBuffer:recent(n: number?): { any }
+    local want = math.min(self.count, math.max(math.floor(util.tonumberSafe(n) or self.count), 0))
+    local out = table.create(want)
+    for i = 0, want - 1 do out[#out + 1] = self.items[(self.head + self.count - 2 - i) % self.capacity + 1] end
+    return out
+end
+function RingBuffer:clear()
+    table.clear(self.items)
+    table.clear(self._seen)
+    self.head = 1
+    self.count = 0
+end
+function RingBuffer:pushUnique(key: string, value: any, windowMs: number, now: number): boolean
+    if type(key) ~= "string" or #key == 0 or #key &gt; 128 or value == nil
+        or not util.isFinite(windowMs) or windowMs &lt; 0 or not util.isFinite(now) then return false end
+    local last = self._seen[key]
+    if last ~= nil and now - last &lt; windowMs then return false end
+    local count, oldestKey, oldest = 0, nil, math.huge
+    for item, at in pairs(self._seen) do
+        if now - at &gt;= windowMs then
+            self._seen[item] = nil
+        else
+            count += 1
+            if at &lt; oldest then oldest, oldestKey = at, item end
+        end
+    end
+    -- Under high cardinality, evict oldest keys rather than leaking memory.
+    if self._seen[key] == nil and count &gt;= self.capacity and oldestKey then self._seen[oldestKey] = nil end
+    self._seen[key] = now
+    self:push(value)
+    return true
+end
+return RingBuffer
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX14">
+					<Properties>
+						<string name="Name">scoring</string>
+						<ProtectedString name="Source">--!nonstrict
+--[[
+    marvin/core/scoring.luau
+    The "Smart Decision Engine" as an explicit, inspectable formula.
+
+    The production file advertises this as feature #1 but the implementation is a
+    closure inside a 2,700-line function with hard-coded weights and no way to
+    explain a result. Here the weights are data, every sub-score is normalised to
+    0..1, and `explain` returns *why* an entry won -- which is what the UI needs
+    to show ("Top pick: 1.5B/s mutation x2.5, 8s old").
+
+    Entry fields consumed (all optional except rate):
+        rate                number  value per second
+        mutationMultiplier  number  1 = none, 2.5 = "Gold" etc.
+        rarityTier          number  1..5
+        ageSeconds          number  seconds since the egg was first seen
+        latencyMs           number  report latency
+        unresolved          boolean entries still resolving never rank first
+]]
+
+local util = require(if script then script.Parent.util else "./util")
+
+local scoring = {}
+
+scoring.DEFAULT_WEIGHTS = {
+    rate = 0.45,
+    mutation = 0.25,
+    freshness = 0.15,
+    rarity = 0.10,
+    latency = 0.05,
+}
+
+-- Tunables for the normalisation curves.
+scoring.FRESHNESS_TAU = 30 -- seconds; a 30s-old entry scores ~0.37
+scoring.MAX_MUTATION = 5 -- multiplier that saturates the mutation sub-score
+scoring.MAX_LATENCY_MS = 4000
+scoring.MAX_RARITY_TIER = 10 -- legacy menu ranges through rank 10
+
+local function normaliseWeights(weights: { [string]: number }?): { [string]: number }
+    local out = {}
+    local total = 0
+    for key, fallback in pairs(scoring.DEFAULT_WEIGHTS) do
+        local w = util.tonumberSafe(weights and weights[key])
+        if w == nil or w &lt; 0 then
+            w = fallback
+        end
+        out[key] = w
+        total += w
+    end
+    if total &lt;= 0 then
+        return table.clone(scoring.DEFAULT_WEIGHTS)
+    end
+    for key, w in pairs(out) do
+        out[key] = w / total
+    end
+    return out
+end
+
+--- Score one entry. Returns { score (0..100), breakdown, reasons }.
+function scoring.score(entry: any, context: any?)
+    if type(entry) ~= "table" then
+        entry = {}
+    end
+    local ctx = context or {}
+    local weights = normaliseWeights(ctx.weights)
+    local maxRate = util.tonumberSafe(ctx.maxRate) or 0
+
+    local rate = util.tonumberSafe(entry.rate) or 0
+    if rate &lt;= 0 then
+        -- an entry with no usable rate can never be ranked; do not let the
+        -- neutral defaults of the other sub-scores give it a free 12 points
+        return {
+            score = 0,
+            breakdown = { rate = 0, mutation = 0, freshness = 0, rarity = 0, latency = 0 },
+            reasons = {},
+        }
+    end
+    local rateScore = 0
+    if maxRate &gt; 0 then
+        rateScore = util.clamp(rate / maxRate, 0, 1)
+    elseif rate &gt; 0 then
+        rateScore = 1
+    end
+
+    local multiplier = util.tonumberSafe(entry.mutationMultiplier) or 1
+    if multiplier &lt; 1 then
+        multiplier = 1
+    end
+    local mutationScore = util.clamp(
+        (multiplier - 1) / (scoring.MAX_MUTATION - 1),
+        0,
+        1
+    )
+
+    local age = util.tonumberSafe(entry.ageSeconds)
+    local freshnessScore = 0.5
+    if age ~= nil then
+        freshnessScore = util.clamp(math.exp(-math.max(age, 0) / scoring.FRESHNESS_TAU), 0, 1)
+    end
+
+    local tier = util.tonumberSafe(entry.rarityTier) or 1
+    local rarityScore = util.clamp((tier - 1) / (scoring.MAX_RARITY_TIER - 1), 0, 1)
+
+    local latency = util.tonumberSafe(entry.latencyMs)
+    -- Unknown latency is not a zero-latency measurement.
+    local latencyScore = latency and (1 - util.clamp(latency / scoring.MAX_LATENCY_MS, 0, 1)) or 0.5
+
+    local breakdown = {
+        rate = rateScore,
+        mutation = mutationScore,
+        freshness = freshnessScore,
+        rarity = rarityScore,
+        latency = latencyScore,
+    }
+
+    local raw = 0
+    for key, sub in pairs(breakdown) do
+        raw += (weights[key] or 0) * sub
+    end
+
+    if entry.unresolved then
+        raw *= 0.25 -- informational penalty; rank() separately guarantees ordering
+    end
+
+    local reasons = {}
+    if rateScore &gt;= 0.6 then
+        table.insert(reasons, "rate")
+    end
+    if mutationScore &gt;= 0.5 then
+        table.insert(reasons, "mutation")
+    end
+    if age ~= nil and freshnessScore &gt;= 0.7 then
+        table.insert(reasons, "fresh")
+    end
+    if rarityScore &gt;= 0.5 then
+        table.insert(reasons, "rarity")
+    end
+    if latency ~= nil and latencyScore &gt;= 0.8 and latency &gt; 0 then
+        table.insert(reasons, "low-latency")
+    end
+
+    return {
+        score = util.round(raw * 100, 2),
+        breakdown = breakdown,
+        reasons = reasons,
+    }
+end
+
+--- Rank a list of entries. Returns a new array, best first.
+--- Ties break on rate, then on the entry key/name for determinism.
+function scoring.rank(entries: { any }, context: any?): { any }
+    local ctx = context or {}
+    local maxRate = 0
+    for _, entry in ipairs(entries or {}) do
+        if type(entry) == "table" and not entry.unresolved then
+            local rate = util.tonumberSafe(entry.rate) or 0
+            if rate &gt; maxRate then maxRate = rate end
+        end
+    end
+    local scored = {}
+    for index, entry in ipairs(entries or {}) do
+        if type(entry) ~= "table" then entry = {} end
+        local result = scoring.score(entry, { weights = ctx.weights, maxRate = maxRate })
+        table.insert(scored, {
+            entry = entry,
+            index = index,
+            score = result.score,
+            breakdown = result.breakdown,
+            reasons = result.reasons,
+        })
+    end
+    table.sort(scored, function(a, b)
+        -- A numerical penalty alone cannot guarantee unknown records sort last.
+        local aResolved = not a.entry.unresolved and (util.tonumberSafe(a.entry.rate) or 0) &gt; 0
+        local bResolved = not b.entry.unresolved and (util.tonumberSafe(b.entry.rate) or 0) &gt; 0
+        if aResolved ~= bResolved then return aResolved end
+        if a.score ~= b.score then
+            return a.score &gt; b.score
+        end
+        local ra = util.tonumberSafe(a.entry.rate) or 0
+        local rb = util.tonumberSafe(b.entry.rate) or 0
+        if ra ~= rb then
+            return ra &gt; rb
+        end
+        return a.index &lt; b.index
+    end)
+    return scored
+end
+
+--- Human-readable recommendation for the current best entry.
+--- Returns { code, text } so the UI can localise/theme it later.
+function scoring.advise(best: any?, context: any?): { code: string, text: string }
+    if best == nil then
+        return { code = "none", text = "No egg worth joining right now - keep scanning." }
+    end
+    local ctx = context or {}
+    local entry = best.entry or best
+    local score = best.score or scoring.score(entry, ctx).score
+    local reasons = best.reasons or scoring.score(entry, ctx).reasons
+    local label = entry.name or entry.key or "top egg"
+    local rateText = entry.rate and string.format("%.3g/s", entry.rate) or "unknown rate"
+
+    if ctx.currentRate and entry.rate and entry.rate &lt;= ctx.currentRate then
+        return {
+            code = "hold",
+            text = "Stay: current server already beats " .. label .. " (" .. rateText .. ").",
+        }
+    end
+    if score &gt;= 70 then
+        return {
+            code = "join-now",
+            text = "Join now: " .. label .. " (" .. rateText .. ", score " .. tostring(score) .. ").",
+        }
+    end
+    if score &gt;= 45 then
+        return {
+            code = "consider",
+            text = "Worth a look: " .. label .. " (" .. rateText .. ", reasons: "
+                .. (#reasons &gt; 0 and table.concat(reasons, ", ") or "balanced") .. ").",
+        }
+    end
+    return {
+        code = "wait",
+        text = "Wait: " .. label .. " is below the usual threshold (" .. rateText .. ").",
+    }
+end
+
+return scoring
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX15">
+					<Properties>
+						<string name="Name">stats</string>
+						<ProtectedString name="Source">--!nonstrict
+--[[
+    marvin/core/stats.luau
+    Descriptive statistics and trend maths for egg values.
+
+    Backs these advertised features with something testable:
+      #9  Dynamic Value Insights  (min/max/mean/median/p90)
+      #3  Advanced Value Prediction (slope + bounded extrapolation)
+      #2  Opportunity Detector (spike detection via EWMA deviation)
+
+    All functions take plain arrays and never mutate them.
+]]
+
+local util = require(if script then script.Parent.util else "./util")
+
+local stats = {}
+
+local function emptySummary()
+    return { count = 0, sum = 0, min = 0, max = 0, mean = 0, median = 0, p90 = 0 }
+end
+
+--- Summary of a numeric array. Non-finite entries are ignored.
+--- Returns { count, sum, min, max, mean, median, p90 }
+function stats.summary(values: { number }?)
+    local clean = {}
+    for _, v in ipairs(values or {}) do
+        if util.isFinite(v) then
+            table.insert(clean, v)
+        end
+    end
+    local count = #clean
+    if count == 0 then
+        return emptySummary()
+    end
+    table.sort(clean)
+    local sum = 0
+    for _, v in ipairs(clean) do
+        sum += v
+    end
+    local function pick(sortedValues: { number }, fraction: number): number
+        -- nearest-rank percentile, clamped, 1-based
+        local index = math.ceil(fraction * #sortedValues)
+        if index &lt; 1 then
+            index = 1
+        elseif index &gt; #sortedValues then
+            index = #sortedValues
+        end
+        return sortedValues[index]
+    end
+    local median
+    if count % 2 == 1 then
+        median = clean[(count + 1) // 2]
+    else
+        median = (clean[count // 2] + clean[count // 2 + 1]) / 2
+    end
+    return {
+        count = count,
+        sum = sum,
+        min = clean[1],
+        max = clean[count],
+        mean = sum / count,
+        median = median,
+        p90 = pick(clean, 0.9),
+    }
+end
+
+--- Least-squares slope of value over time.
+--- `samples` is an array of { t = &lt;seconds&gt;, v = &lt;value&gt; } (any order).
+--- Returns value units per second, or 0 when there is not enough signal.
+function stats.slope(samples: { { t: number, v: number } }): number
+    local points = {}
+    for _, s in ipairs(samples or {}) do
+        if type(s) == "table" and util.isFinite(s.t) and util.isFinite(s.v) then
+            table.insert(points, s)
+        end
+    end
+    if #points &lt; 2 then
+        return 0
+    end
+    local meanT, meanV = 0, 0
+    for _, p in ipairs(points) do
+        meanT += p.t
+        meanV += p.v
+    end
+    meanT /= #points
+    meanV /= #points
+    local num, den = 0, 0
+    for _, p in ipairs(points) do
+        local dt = p.t - meanT
+        num += dt * (p.v - meanV)
+        den += dt * dt
+    end
+    if den == 0 then
+        return 0
+    end
+    return num / den
+end
+
+--- Extrapolate `horizonSeconds` ahead from the current (last) sample.
+--- Guard rails: never predicts below `floor` (default 0) and never more than
+--- `maxGrowth` x the current value (default 3), so a noisy slope cannot produce
+--- the absurd numbers that make the UI look broken.
+function stats.predict(
+    samples: { { t: number, v: number } },
+    horizonSeconds: number,
+    options: { floor: number?, maxGrowth: number? }?
+): number
+    if #(samples or {}) == 0 then
+        return 0
+    end
+    local opts = options or {}
+    local floor = opts.floor or 0
+    local maxGrowth = opts.maxGrowth or 3
+    local last = nil
+    for _, point in ipairs(samples) do
+        if type(point) == "table" and util.isFinite(point.t) and util.isFinite(point.v)
+            and (last == nil or point.t &gt; last.t) then last = point end
+    end
+    if last == nil then return 0 end
+    local current = last.v
+    local rate = stats.slope(samples)
+    local predicted = current + rate * (util.tonumberSafe(horizonSeconds) or 0)
+    local upper = math.abs(current) * maxGrowth
+    if current &gt;= 0 and predicted &gt; upper then
+        predicted = upper
+    end
+    if predicted &lt; floor and current &gt;= floor then
+        predicted = floor
+    end
+    return predicted
+end
+
+--- Exponentially weighted moving average step.
+function stats.ewma(previous: number?, sample: number, alpha: number?): number
+    local a = util.clamp(alpha or 0.3, 0.01, 1)
+    if previous == nil or not util.isFinite(previous) then
+        return sample
+    end
+    return a * sample + (1 - a) * previous
+end
+
+--- Classify a trend from a slope relative to the current magnitude.
+--- `threshold` is the fraction of the magnitude that counts as "moving" (default 2%).
+function stats.trend(
+    samples: { { t: number, v: number } },
+    threshold: number?
+): string
+    if #(samples or {}) &lt; 2 then
+        return "flat"
+    end
+    local first, last = nil, nil
+    for _, point in ipairs(samples) do
+        if type(point) == "table" and util.isFinite(point.t) and util.isFinite(point.v) then
+            if first == nil or point.t &lt; first.t then first = point end
+            if last == nil or point.t &gt; last.t then last = point end
+        end
+    end
+    if first == nil or last == nil then return "flat" end
+    local magnitude = math.max(1, math.abs(last.v))
+    local rate = stats.slope(samples)
+    local window = last.t - first.t
+    if window &lt;= 0 then
+        return "flat"
+    end
+    local change = rate * window
+    local bound = (threshold or 0.02) * magnitude
+    if change &gt; bound then
+        return "rising"
+    elseif change &lt; -bound then
+        return "falling"
+    end
+    return "flat"
+end
+
+--- Spike detection: true when `sample` deviates from the smoothed baseline by
+--- more than `k` standard deviations (approximated by deviation ratio).
+function stats.isSpike(baseline: number?, sample: number, ratio: number?): boolean
+    local k = ratio or 0.5
+    if baseline == nil or baseline &lt;= 0 then
+        return false
+    end
+    return sample &gt; baseline * (1 + k)
+end
+
+return stats
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX16">
+					<Properties>
+						<string name="Name">util</string>
+						<ProtectedString name="Source">--!nonstrict
+--[[
+    marvin/core/util.luau
+    Small, dependency-free helpers shared by every MARVIN core module.
+
+    Design rules for everything under dev/src:
+      * pure Lua/Luau: no Roblox API, no executor API, no globals, no I/O
+      * every function is deterministic unless a clock/transport is injected
+      * no module reaches outside its own table (no hidden singletons)
+]]
+
+local util = {}
+
+local INF = math.huge
+
+--- Clamp `value` into [lo, hi]. Assumes lo &lt;= hi.
+function util.clamp(value: number, lo: number, hi: number): number
+    if value &lt; lo then
+        return lo
+    elseif value &gt; hi then
+        return hi
+    end
+    return value
+end
+
+--- Round to `places` decimals (default 0). Places are clamped to 0..10.
+function util.round(value: number, places: number?): number
+    local p = math.floor(util.clamp(places or 0, 0, 10))
+    local scale = 10 ^ p
+    if scale == 1 then
+        return math.floor(value + 0.5)
+    end
+    return math.floor(value * scale + 0.5) / scale
+end
+
+--- True for real, finite numbers (rejects nil, NaN, +-inf).
+function util.isFinite(value: any): boolean
+    if type(value) ~= "number" then
+        return false
+    end
+    return value == value and value ~= INF and value ~= -INF
+end
+
+--- tonumber that also accepts numeric strings with a leading + and rejects NaN/inf.
+function util.tonumberSafe(value: any): number?
+    local n: any = value
+    if type(n) == "string" then
+        n = tonumber(n)
+    end
+    if util.isFinite(n) then
+        return n :: number
+    end
+    return nil
+end
+
+--- Clamp a possibly-invalid number, falling back to `fallback` when unusable.
+function util.numberOr(value: any, fallback: number): number
+    local n = util.tonumberSafe(value)
+    if n == nil then
+        return fallback
+    end
+    return n
+end
+
+--- Recursive copy of plain tables (arrays, dictionaries, mixed). Non-tables pass through.
+function util.deepCopy(value: any): any
+    if type(value) ~= "table" then
+        return value
+    end
+    local out = {}
+    for k, v in pairs(value) do
+        out[util.deepCopy(k)] = util.deepCopy(v)
+    end
+    return out
+end
+
+--- Merge `overlay` onto a copy of `base` (recursive for tables, overlay wins).
+--- Never mutates either argument.
+function util.deepMerge(base: any, overlay: any): any
+    if type(base) ~= "table" or type(overlay) ~= "table" then
+        if overlay == nil then
+            return util.deepCopy(base)
+        end
+        return util.deepCopy(overlay)
+    end
+    local out = util.deepCopy(base)
+    for k, v in pairs(overlay) do
+        if type(v) == "table" and type(out[k]) == "table" then
+            out[k] = util.deepMerge(out[k], v)
+        else
+            out[k] = util.deepCopy(v)
+        end
+    end
+    return out
+end
+
+--- Structural equality for plain data (tables, scalars).
+function util.deepEqual(a: any, b: any): boolean
+    if a == b then
+        return true
+    end
+    if type(a) ~= "table" or type(b) ~= "table" then
+        return false
+    end
+    for k, v in pairs(a) do
+        if not util.deepEqual(v, b[k]) then
+            return false
+        end
+    end
+    for k in pairs(b) do
+        if a[k] == nil then
+            return false
+        end
+    end
+    return true
+end
+
+--- Deterministic 32-bit FNV-1a over the tostring() of every argument.
+--- Used for dedupe keys and change signatures; stable across runs and platforms.
+function util.signature(...): string
+    local hash = 2166136261
+    local count = select("#", ...)
+    for i = 1, count do
+        local piece = tostring((select(i, ...)))
+        for j = 1, #piece do
+            hash = bit32.bxor(hash, string.byte(piece, j))
+            hash = bit32.band(hash * 16777619, 0xFFFFFFFF)
+        end
+        hash = bit32.bxor(hash, 31)
+        hash = bit32.band(hash * 16777619, 0xFFFFFFFF)
+    end
+    return string.format("%08x", hash)
+end
+
+--- Sorted array of a table's keys (numbers first ascending, then strings ascending).
+function util.sortedKeys(t: { [any]: any }): { any }
+    local numbers, strings = {}, {}
+    for k in pairs(t) do
+        if type(k) == "number" then
+            table.insert(numbers, k)
+        elseif type(k) == "string" then
+            table.insert(strings, k)
+        end
+    end
+    table.sort(numbers)
+    table.sort(strings)
+    local out = {}
+    for _, k in ipairs(numbers) do
+        table.insert(out, k)
+    end
+    for _, k in ipairs(strings) do
+        table.insert(out, k)
+    end
+    return out
+end
+
+--- map/filter/reduce over arrays without mutating the input.
+function util.map(list: { any }, fn: (any) -&gt; any): { any }
+    local out = {}
+    for i = 1, #list do
+        out[i] = fn(list[i])
+    end
+    return out
+end
+
+function util.filter(list: { any }, fn: (any) -&gt; boolean): { any }
+    local out = {}
+    for i = 1, #list do
+        if fn(list[i]) then
+            table.insert(out, list[i])
+        end
+    end
+    return out
+end
+
+function util.reduce(list: { any }, fn: (any, any) -&gt; any, initial: any): any
+    local acc = initial
+    for i = 1, #list do
+        acc = fn(acc, list[i])
+    end
+    return acc
+end
+
+--- First element matching `fn`, or nil.
+function util.find(list: { any }, fn: (any) -&gt; boolean): any
+    for i = 1, #list do
+        if fn(list[i]) then
+            return list[i], i
+        end
+    end
+    return nil
+end
+
+--- Copy of an array sorted by `less` (stable enough for our use: ties keep input order).
+function util.sorted(list: { any }, less: (any, any) -&gt; boolean): { any }
+    local out = {}
+    for i = 1, #list do
+        out[i] = list[i]
+    end
+    table.sort(out, less)
+    return out
+end
+
+return util
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX17">
+					<Properties>
+						<string name="Name">validate</string>
+						<ProtectedString name="Source">--!nonstrict
+-- Owner-provided observations only. Missing is distinct from zero. Identity
+-- does not include mutable rate or traits, and dedupe uses newest observation.
+local util = require(if script then script.Parent.util else "./util")
+local validate = {}
+validate.MAX_ENTRIES = 500
+validate.MAX_RATE = 9e18
+
+local function shortText(value, fallback)
+    if type(value) ~= "string" then return fallback end
+    local s = string.gsub(value, "[%z\1-\31\127]", " ")
+    s = string.gsub(s, "^%s+", "")
+    s = string.gsub(s, "%s+$", "")
+    if s == "" then return fallback end
+    return string.sub(s, 1, 64)
+end
+validate.shortText = shortText
+
+local function id(value: any): string?
+    if type(value) ~= "string" then return nil end
+    if #value &lt; 1 or #value &gt; 64 or not string.match(value, "^[%w_.%-]+$") then return nil end
+    return value
+end
+validate.id = id
+
+local function component(value)
+    local s = type(value) == "string" and value or ""
+    return tostring(#s) .. ":" .. s
+end
+function validate.signature(entry: any): string
+    return component(entry.source) .. component(entry.target) .. component(entry.key)
+end
+
+function validate.normaliseEntry(raw: any): (any?, { any })
+    if type(raw) ~= "table" then return nil, { { code = "not-a-table", field = "root" } } end
+    local issues = {}
+    local key = id(raw.key or raw.id)
+    if not key then return nil, { { code = "missing-or-invalid", field = "key" } } end
+    local entry = {
+        key = key,
+        name = shortText(raw.name, key),
+        source = raw.source == "shared" and "shared" or "local",
+        mutation = shortText(raw.mutation, nil),
+        seenAt = util.tonumberSafe(raw.seenAt),
+    }
+    local rate = util.tonumberSafe(raw.rate)
+    if rate == nil or rate &lt; 0 or rate &gt; validate.MAX_RATE then
+        table.insert(issues, { code = rate == nil and "missing-or-invalid" or "out-of-range", field = "rate" })
+        entry.rate = nil
+        entry.unresolved = true
+        entry.provenance = "unknown"
+    else
+        entry.rate = rate
+        entry.unresolved = raw.unresolved == true
+        local p = raw.provenance
+        entry.provenance = (p == "display" or p == "estimate" or p == "owner") and p or "unknown"
+    end
+    local mult = util.tonumberSafe(raw.mutationMultiplier)
+    if mult and mult &gt;= 1 and mult &lt;= 100 then
+        entry.mutationMultiplier = mult
+    elseif raw.mutationMultiplier ~= nil then
+        table.insert(issues, { code = "out-of-range", field = "mutationMultiplier" })
+    end
+    local rank = util.tonumberSafe(raw.rarityTier)
+    if rank and rank &gt;= 1 and rank &lt;= 10 and rank == math.floor(rank) then
+        entry.rarityTier = rank
+    elseif raw.rarityTier ~= nil then
+        table.insert(issues, { code = "out-of-range", field = "rarityTier" })
+    end
+    local latency = util.tonumberSafe(raw.latencyMs)
+    if latency and latency &gt;= 0 and latency &lt;= 60000 then entry.latencyMs = latency end
+    if entry.source == "shared" then
+        -- Opaque, server-issued handle, never an arbitrary JobId or private code.
+        local target = raw.target
+        if type(target) ~= "string" or #target &gt; 64 or not string.match(target, "^[%w_:%-]+$") then
+            return nil, { { code = "missing-or-invalid", field = "target" } }
+        end
+        entry.target = target
+    end
+    return entry, issues
+end
+
+function validate.normaliseAll(raws: { any }): any
+    local entries, indexes, issues = {}, {}, {}
+    local rejected, duplicates, scanned = 0, 0, 0
+    for index, raw in ipairs(type(raws) == "table" and raws or {}) do
+        if index &gt; validate.MAX_ENTRIES then break end
+        scanned += 1
+        local entry, entryIssues = validate.normaliseEntry(raw)
+        for _, issue in ipairs(entryIssues) do
+            issue.index = index
+            table.insert(issues, issue)
+        end
+        if not entry then
+            rejected += 1
+        else
+            local sig = validate.signature(entry)
+            local oldIndex = indexes[sig]
+            if not oldIndex then
+                table.insert(entries, entry)
+                indexes[sig] = #entries
+            else
+                duplicates += 1
+                local old = entries[oldIndex]
+                local oldTime = old.seenAt or -math.huge
+                local newTime = entry.seenAt or -math.huge
+                if newTime &gt; oldTime or (newTime == oldTime and old.unresolved and not entry.unresolved) then
+                    entries[oldIndex] = entry
+                end
+            end
+        end
+    end
+    return { entries = entries, rejected = rejected, issues = issues, duplicates = duplicates, scanned = scanned,
+        truncated = type(raws) == "table" and #raws &gt; validate.MAX_ENTRIES }
+end
+
+function validate.accuracyReport(input: any): any
+    local scanned = math.max(util.tonumberSafe(input.scanned) or 0, 0)
+    local usable = math.max(util.tonumberSafe(input.usable) or 0, 0)
+    local anomalies = math.max(util.tonumberSafe(input.anomalies) or 0, 0)
+    local coverage = scanned &gt; 0 and util.clamp(usable / scanned, 0, 1) or 0
+    local grade = "no-data"
+    if scanned &gt; 0 then
+        grade = "poor"
+        if coverage &gt;= 0.95 and anomalies == 0 then grade = "excellent"
+        elseif coverage &gt;= 0.8 then grade = "good"
+        elseif coverage &gt;= 0.5 then grade = "fair" end
+    end
+    return { coverage = util.round(coverage * 100, 1), anomalies = anomalies,
+        duplicates = math.max(util.tonumberSafe(input.duplicates) or 0, 0), grade = grade }
+end
+return validate
+</ProtectedString>
+					</Properties>
+				</Item>
+			</Item>
+			<Item class="Folder" referent="RBX18">
+				<Properties>
+					<string name="Name">net</string>
+				</Properties>
+				<Item class="ModuleScript" referent="RBX19">
+					<Properties>
+						<string name="Name">http</string>
+						<ProtectedString name="Source">--!nonstrict
+-- The old HTTP client is retired. The release has no HTTP transport, no
+-- configured endpoints and no code download mechanism. The explicit empty
+-- allowlist is intentional. Do not inject executor or auto-redirect transports.
+local http = {}
+http.ALLOWED_HOSTS = table.freeze({})
+function http.new(_options: any?)
+    local self = { enabled = false }
+    function self:authorise(_url: any, _purpose: any?)
+        return false, "external HTTP is disabled"
+    end
+    function self:get(_url: any, _options: any?)
+        return false, "external HTTP is disabled"
+    end
+    function self:postJson(_url: any, _payload: any, _options: any?)
+        return false, "external HTTP is disabled"
+    end
+    function self:getStats()
+        return { requests = 0, enabled = false }
+    end
+    return self
+end
+return http
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX20">
+					<Properties>
+						<string name="Name">keys</string>
+						<ProtectedString name="Source">--!nonstrict
+-- The client-side ad/key gate from the foundation and legacy Finder is retired.
+-- This does not authenticate anybody. Roblox and the experience's own server
+-- enforce access; optional public-server actions are independently authorized.
+local keys = {}
+function keys.status()
+    return { enabled = false, message = "Legacy key gate retired; no key is requested or stored." }
+end
+return keys
+</ProtectedString>
+					</Properties>
+				</Item>
+			</Item>
+			<Item class="Folder" referent="RBX21">
+				<Properties>
+					<string name="Name">product</string>
+				</Properties>
+				<Item class="ModuleScript" referent="RBX22">
+					<Properties>
+						<string name="Name">ClientSession</string>
+						<ProtectedString name="Source">--!nonstrict
+-- Client protocol state. No background traffic until an explicit consent.
+local util = require(if script then script.Parent.Parent.core.util else "../core/util")
+local ClientSession = {}
+ClientSession.__index = ClientSession
+
+function ClientSession.new(deps: any)
+    assert(type(deps) == "table" and deps.finder and type(deps.now) == "function"
+        and type(deps.send) == "function", "client dependencies required")
+    local now = deps.now()
+    local first = util.isFinite(now) and math.max(0, math.floor(now * 1000000)) or 0
+    return setmetatable({ finder = deps.finder, now = deps.now, send = deps.send, alive = true,
+        sequence = first, desiredRead = false, desiredShare = false, consentPending = nil,
+        feedPending = nil, joinPending = nil, lastConsentAt = -math.huge, lastFeedAt = -math.huge,
+        status = "local_only" }, ClientSession)
+end
+function ClientSession:_next()
+    self.sequence += 1
+    return self.sequence
+end
+function ClientSession:_send(message)
+    local called, sent = pcall(self.send, message)
+    return called and sent ~= false
+end
+function ClientSession:_consentMessage()
+    local seq, now = self:_next(), self.now()
+    self.consentPending = { seq = seq, at = now }
+    self.lastConsentAt = now
+    if not self:_send({ op = "consent", seq = seq, read = self.desiredRead, share = self.desiredShare }) then
+        self.consentPending = nil
+        return false
+    end
+    return true
+end
+function ClientSession:setConsent(read: boolean, share: boolean): boolean
+    if not self.alive or type(read) ~= "boolean" or type(share) ~= "boolean" then return false end
+    self.desiredRead, self.desiredShare = read, share
+    -- Disable locally immediately; positive consent awaits a server acknowledgement.
+    self.finder:setConsent(self.finder.readConsent and read, self.finder.shareConsent and share)
+    if not read then
+        if self.feedPending then self:_send({ op = "cancel_feed", seq = self:_next() }) end
+        self.feedPending = nil
+        self:cancelJoin()
+    end
+    self.status = (read or share) and "consent_pending" or "revocation_pending"
+    if not self:_consentMessage() then
+        self.desiredRead, self.desiredShare = false, false
+        self.finder:setConsent(false, false)
+        self.status = "server_unavailable"
+        return false
+    end
+    return true
+end
+function ClientSession:requestFeed(): boolean
+    if not self.alive or not self.desiredRead or not self.finder.readConsent or self.feedPending then return false end
+    local now, seq = self.now(), self:_next()
+    self.lastFeedAt = now
+    self.feedPending = { seq = seq, generation = self.finder:feedGeneration(), at = now }
+    self.status = "feed_pending"
+    if not self:_send({ op = "feed", seq = seq }) then
+        self.feedPending = nil; self.status = "server_unavailable"; return false
+    end
+    return true
+end
+function ClientSession:requestJoin(target: any, key: any, mode: string): boolean
+    if not self.alive or not self.desiredRead or not self.finder.readConsent or self.joinPending
+        or (mode ~= "manual" and mode ~= "smart") or (mode == "smart" and not self.finder.smartJoin)
+        or type(target) ~= "string" or type(key) ~= "string" then return false end
+    local seq = self:_next()
+    self.joinPending = { seq = seq, generation = self.finder:feedGeneration(), at = self.now() }
+    local minimum = mode == "smart" and self.finder.preferences.autoJoinMinValue or self.finder.preferences.serversMinValue
+    self.status = "join_pending"
+    if not self:_send({ op = "join", seq = seq, target = target, key = key,
+        minimum = minimum, mode = mode }) then
+        self.joinPending = nil; self.status = "server_unavailable"; return false
+    end
+    return true
+end
+function ClientSession:cancelJoin()
+    if self.joinPending then
+        self.joinPending = nil
+        -- Cancellation is best effort; an already-issued teleport cannot be undone.
+        self:_send({ op = "cancel_join", seq = self:_next() })
+    end
+end
+function ClientSession:handle(message: any)
+    if not self.alive or type(message) ~= "table" then return end
+    if message.op == "consent_result" then
+        local pending = self.consentPending
+        if not pending or message.seq ~= pending.seq then return end
+        self.consentPending = nil
+        if message.ok ~= true or type(message.read) ~= "boolean" or type(message.share) ~= "boolean" then
+            self.desiredRead, self.desiredShare = false, false
+            self.finder:setConsent(false, false)
+            self.status = "consent_failed"
+            -- A failed/ambiguous acknowledgement does not establish revocation.
+            self:_send({ op = "consent", seq = self:_next(), read = false, share = false })
+            return
+        end
+        local refused = (self.desiredRead and not message.read) or (self.desiredShare and not message.share)
+        self.desiredRead = self.desiredRead and message.read
+        self.desiredShare = self.desiredShare and message.share
+        self.finder:setConsent(self.desiredRead, self.desiredShare)
+        self.status = refused and "owner_disabled" or ((self.desiredRead or self.desiredShare) and "consent_active" or "local_only")
+    elseif message.op == "feed_result" then
+        local pending = self.feedPending
+        if not pending or message.seq ~= pending.seq then return end
+        self.feedPending = nil
+        if not self.desiredRead or not self.finder.readConsent then return end
+        if message.ok == true then
+            local ok = self.finder:setShared(message.rows, pending.generation)
+            self.status = ok and "feed_updated" or "feed_invalid"
+        else
+            self.status = "feed_failed"
+        end
+    elseif message.op == "join_result" then
+        local pending = self.joinPending
+        if not pending or message.seq ~= pending.seq or pending.generation ~= self.finder:feedGeneration() then return end
+        self.joinPending = nil
+        if message.ok == true and message.error == "issued_not_arrived" then
+            self.finder:setSmartJoin(false)
+            self.status = "join_issued"
+        else
+            self.status = "join_failed"
+        end
+    elseif message.op == "share_status" and self.finder.shareConsent then
+        self.status = message.ok == true and "sharing_active" or "share_failed"
+    end
+end
+function ClientSession:tick()
+    if not self.alive then return end
+    local now = self.now()
+    if self.consentPending and now - self.consentPending.at &gt;= 8 then
+        self.consentPending = nil
+        self.desiredRead, self.desiredShare = false, false
+        self.finder:setConsent(false, false)
+        self:cancelJoin()
+        self:_send({ op = "consent", seq = self:_next(), read = false, share = false })
+        self.status = "consent_timeout"
+        return
+    end
+    if self.feedPending and now - self.feedPending.at &gt;= 10 then
+        self.feedPending = nil
+        self:_send({ op = "cancel_feed", seq = self:_next() })
+        self.status = "feed_timeout"
+    end
+    if self.joinPending and now - self.joinPending.at &gt;= 10 then
+        self:cancelJoin()
+        self.status = "join_timeout_outcome_unknown"
+    end
+    if (self.desiredRead or self.desiredShare) and not self.consentPending and now - self.lastConsentAt &gt;= 15 then
+        if not self:_consentMessage() then
+            self.desiredRead, self.desiredShare = false, false
+            self.finder:setConsent(false, false)
+            self.status = "server_unavailable"
+        end
+    end
+    if self.finder.readConsent and self.desiredRead and not self.feedPending and now - self.lastFeedAt &gt;= 10 then
+        self:requestFeed()
+    end
+end
+function ClientSession:stop()
+    if not self.alive then return end
+    local hadConsent = self.desiredRead or self.desiredShare or self.finder.readConsent or self.finder.shareConsent
+    self:cancelJoin()
+    if self.feedPending then self:_send({ op = "cancel_feed", seq = self:_next() }) end
+    self.desiredRead, self.desiredShare = false, false
+    self.finder:setConsent(false, false)
+    self.feedPending, self.consentPending = nil, nil
+    if hadConsent then self:_send({ op = "consent", seq = self:_next(), read = false, share = false }) end
+    self.alive = false
+end
+return ClientSession
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX23">
+					<Properties>
+						<string name="Name">Finder</string>
+						<ProtectedString name="Source">--!nonstrict
+-- Engine-agnostic controller. Roblox input, UI, clock and communication live
+-- in adapters; this module owns only session state and validated observations.
+local parent = if script then script.Parent.Parent else nil
+local config = require(if parent then parent.core.config else "../core/config")
+local parse = require(if parent then parent.core.parse else "../core/parse")
+local stats = require(if parent then parent.core.stats else "../core/stats")
+local scoring = require(if parent then parent.core.scoring else "../core/scoring")
+local validate = require(if parent then parent.core.validate else "../core/validate")
+local Ring = require(if parent then parent.core.ringbuffer else "../core/ringbuffer")
+local log = require(if parent then parent.core.log else "../core/log")
+local Scanner = require(if script then script.Parent.Scanner else "./Scanner")
+local Selection = require(if script then script.Parent.Selection else "./Selection")
+
+local Finder = {}
+Finder.__index = Finder
+
+function Finder.new(deps: any)
+    assert(type(deps) == "table" and type(deps.now) == "function" and type(deps.source) == "function",
+        "Finder requires a clock and an owner-authorized source")
+    local self = setmetatable({
+        now = deps.now, source = deps.source, alive = true, generation = 0,
+        preferences = config.validate(nil).config,
+        readConsent = false, shareConsent = false, smartJoin = false,
+        scope = "local", query = "", localEntries = {}, sharedEntries = {},
+        quality = validate.accuracyReport({ scanned = 0, usable = 0 }),
+        summary = stats.summary({}), history = Ring.new(60), events = Ring.new(100),
+        status = "ready", truncated = false,
+    }, Finder)
+    self.logger = log.new({ now = deps.now, sink = function(line, level, fields)
+        self.events:push({ code = line, level = level, fields = fields })
+    end })
+    return self
+end
+
+function Finder:refresh(): (boolean, string?)
+    if not self.alive then return false, "stopped" end
+    local ok, records = pcall(self.source)
+    if not ok or type(records) ~= "table" then
+        self.localEntries = {}
+        self.quality = validate.accuracyReport({ scanned = 0, usable = 0 })
+        self.summary = stats.summary({})
+        self.status = "scan_failed"
+        self.logger:warn("scan_failed")
+        return false, "source_unavailable"
+    end
+    local now = self.now()
+    local scan = Scanner.scan(records, now)
+    if not scan.ok then
+        self.status = "scan_failed"
+        self.logger:warn("scan_failed")
+        return false, "source_unavailable"
+    end
+    self.localEntries = scan.entries
+    self.quality = scan.quality
+    self.summary = scan.summary
+    self.truncated = scan.truncated
+    self.status = scan.truncated and "scan_truncated" or "ready"
+    if scan.summary.count &gt; 0 then self.history:push({ t = now, v = scan.summary.max }) end
+    self.logger:info("scan_complete", { count = scan.scanned, rejected = scan.rejected, duplicates = scan.duplicates })
+    return true, nil
+end
+
+function Finder:setConsent(read: boolean, share: boolean)
+    if not self.alive then return end
+    local nextRead = read == true
+    local nextShare = share == true
+    if self.readConsent ~= nextRead then self.generation += 1 end
+    self.readConsent, self.shareConsent = nextRead, nextShare
+    if not nextRead then
+        self.sharedEntries = {}
+        self.smartJoin = false
+        self.scope = "local"
+    end
+end
+
+function Finder:feedGeneration(): number return self.generation end
+
+-- Each shared row contains an opaque handle and age supplied by the trusted
+-- server adapter. Reject late, stale, oversized and malformed results.
+function Finder:setShared(rows: any, generation: number): (boolean, string?)
+    if not self.alive or not self.readConsent or generation ~= self.generation then return false, "cancelled" end
+    if type(rows) ~= "table" or #rows &gt; 200 then return false, "invalid_feed" end
+    local now, candidates = self.now(), {}
+    for _, row in ipairs(rows) do
+        if type(row) == "table" then
+            local age = tonumber(row.ageSeconds)
+            if age and age == age and age &gt;= 0 and age &lt;= Selection.MAX_AGE then
+                local copy = table.clone(row)
+                copy.source = "shared"
+                copy.seenAt = now - age
+                table.insert(candidates, copy)
+            end
+        end
+    end
+    local checked = validate.normaliseAll(candidates)
+    self.sharedEntries = checked.entries
+    self.logger:info("feed_received", { count = #checked.entries, rejected = checked.rejected })
+    return true, nil
+end
+
+function Finder:setThreshold(field: string, text: any): (boolean, string?)
+    if not self.alive then return false, "stopped" end
+    if field ~= "serversMinValue" and field ~= "autoJoinMinValue" then return false, "invalid_field" end
+    local value, reason = parse.parseBounded(text, 1e9, 50e9)
+    if value == nil then return false, reason end
+    self.preferences[field] = value
+    return true, nil
+end
+function Finder:setRank(rank: number): boolean
+    if not self.alive or type(rank) ~= "number" or rank ~= math.floor(rank) or rank &lt; 0 or rank &gt; 10 then return false end
+    self.preferences.minRank = rank
+    return true
+end
+function Finder:setQuery(query: any)
+    if not self.alive then return end
+    self.query = type(query) == "string" and string.lower(string.sub(query, 1, 80)) or ""
+end
+function Finder:setScope(scope: string): boolean
+    if not self.alive then return false end
+    if scope == "local" then self.scope = scope; return true end
+    if scope == "all" and self.readConsent then self.scope = scope; return true end
+    return false
+end
+function Finder:setSmartJoin(enabled: boolean): boolean
+    if not self.alive or (enabled and not self.readConsent) then return false end
+    self.smartJoin = enabled == true
+    return true
+end
+function Finder:import(raw: any): any
+    local result = config.validate(raw)
+    if self.alive then self.preferences = result.config end
+    -- Import never changes consent, smart join, execution or scope.
+    return result
+end
+function Finder:export(): any return config.encode(self.preferences) end
+
+function Finder:view(): any
+    local now = self.now()
+    local all = {}
+    for _, entry in ipairs(self.localEntries) do table.insert(all, entry) end
+    if self.scope == "all" and self.readConsent then
+        for _, entry in ipairs(self.sharedEntries) do
+            if entry.seenAt and now - entry.seenAt &lt;= Selection.MAX_AGE and now - entry.seenAt &gt;= -2 then
+                table.insert(all, entry)
+            end
+        end
+    end
+    local shown = {}
+    for _, entry in ipairs(all) do
+        local matchesText = self.query == "" or string.find(string.lower(entry.name), self.query, 1, true) ~= nil
+            or (entry.mutation and string.find(string.lower(entry.mutation), self.query, 1, true) ~= nil)
+        local matchesRate = entry.rate == nil or entry.rate &gt;= self.preferences.serversMinValue
+        local matchesRank = entry.rarityTier == nil or entry.rarityTier &gt;= self.preferences.minRank
+        if matchesText and matchesRate and matchesRank then
+            local copy = table.clone(entry)
+            copy.ageSeconds = copy.seenAt and math.max(0, now - copy.seenAt) or nil
+            table.insert(shown, copy)
+        end
+    end
+    local history = self.history:toArray()
+    return {
+        rows = scoring.rank(shown), status = self.status, truncated = self.truncated,
+        quality = self.quality, summary = self.summary, trend = stats.trend(history),
+        historyCount = #history, scope = self.scope, readConsent = self.readConsent,
+        shareConsent = self.shareConsent, smartJoin = self.smartJoin,
+    }
+end
+function Finder:choose(): any
+    if not self.alive or not self.readConsent then return { action = "none", reason = "feed_disabled" } end
+    return Selection.choose(self.localEntries, self.sharedEntries, self.preferences.autoJoinMinValue, self.now())
+end
+function Finder:stop()
+    if not self.alive then return end
+    self.alive = false
+    self.generation += 1
+    self.readConsent, self.shareConsent, self.smartJoin = false, false, false
+    table.clear(self.localEntries); table.clear(self.sharedEntries)
+    self.events:clear(); self.history:clear()
+end
+return Finder
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX24">
+					<Properties>
+						<string name="Name">Scanner</string>
+						<ProtectedString name="Source">--!nonstrict
+-- Adapts only records deliberately exposed by the experience owner.
+local parse = require(if script then script.Parent.Parent.core.parse else "../core/parse")
+local validate = require(if script then script.Parent.Parent.core.validate else "../core/validate")
+local stats = require(if script then script.Parent.Parent.core.stats else "../core/stats")
+local util = require(if script then script.Parent.Parent.core.util else "../core/util")
+local Scanner = {}
+
+local function displayed(value)
+    if type(value) == "string" then value = string.gsub(value, "/%s*[sS]%s*$", "") end
+    return parse.parseValue(value)
+end
+
+function Scanner.scan(records: any, now: number): any
+    if type(records) ~= "table" or not util.isFinite(now) then
+        return { ok = false, entries = {}, scanned = 0, rejected = 0, issues = {},
+            quality = validate.accuracyReport({ scanned = 0, usable = 0 }), summary = stats.summary({}) }
+    end
+    local rawEntries = {}
+    local truncated = #records &gt; validate.MAX_ENTRIES
+    for i, record in ipairs(records) do
+        if i &gt; validate.MAX_ENTRIES then break end
+        if type(record) ~= "table" then
+            table.insert(rawEntries, false)
+        else
+            local value = displayed(record.displayedRate)
+            local provenance = "display"
+            if value == nil or value &lt; 0 or value &gt; validate.MAX_RATE then
+                local base = parse.parseValue(record.baseRate)
+                local multiplier = parse.parseValue(record.mutationMultiplier)
+                value = nil
+                if base and base &gt;= 0 and multiplier and multiplier &gt;= 1 and multiplier &lt;= 100 then
+                    local estimate = base * multiplier
+                    if util.isFinite(estimate) and estimate &lt;= validate.MAX_RATE then value = estimate end
+                end
+                provenance = value ~= nil and "estimate" or "unknown"
+            end
+            table.insert(rawEntries, {
+                key = record.id, name = record.name, rate = value, provenance = provenance,
+                mutation = record.mutation, mutationMultiplier = record.mutationMultiplier,
+                rarityTier = record.rarityTier, source = "local", seenAt = now,
+            })
+        end
+    end
+    local normalized = validate.normaliseAll(rawEntries)
+    local rates = {}
+    for _, entry in ipairs(normalized.entries) do
+        if entry.rate ~= nil and not entry.unresolved then table.insert(rates, entry.rate) end
+    end
+    return {
+        ok = true, entries = normalized.entries, scanned = normalized.scanned,
+        rejected = normalized.rejected, issues = normalized.issues, duplicates = normalized.duplicates,
+        truncated = truncated,
+        quality = validate.accuracyReport({ scanned = normalized.scanned, usable = #rates,
+            anomalies = #normalized.issues, duplicates = normalized.duplicates }),
+        summary = stats.summary(rates),
+    }
+end
+return Scanner
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX25">
+					<Properties>
+						<string name="Name">Selection</string>
+						<ProtectedString name="Source">--!nonstrict
+-- Selection is advisory. Server-side authorization and Roblox teleport checks
+-- must still occur immediately before an actual join request.
+local util = require(if script then script.Parent.Parent.core.util else "../core/util")
+local scoring = require(if script then script.Parent.Parent.core.scoring else "../core/scoring")
+local Selection = {}
+Selection.MAX_AGE = 45
+
+local function live(entry, now)
+    if type(entry) ~= "table" or entry.unresolved then return false end
+    local rate, seenAt = util.tonumberSafe(entry.rate), util.tonumberSafe(entry.seenAt)
+    if not rate or rate &lt;= 0 or not seenAt then return false end
+    local age = now - seenAt
+    return age &gt;= -2 and age &lt;= Selection.MAX_AGE
+end
+
+function Selection.choose(localEntries: { any }, sharedEntries: { any }, threshold: number, now: number): any
+    if not util.isFinite(now) or not util.isFinite(threshold) or threshold &lt; 0 then
+        return { action = "none", reason = "invalid_inputs" }
+    end
+    local localMax = 0
+    for _, entry in ipairs(localEntries or {}) do
+        if live(entry, now) then localMax = math.max(localMax, entry.rate) end
+    end
+    local candidates = {}
+    for _, entry in ipairs(sharedEntries or {}) do
+        if live(entry, now) and entry.rate &gt;= threshold and entry.rate &gt; localMax
+            and type(entry.target) == "string" and #entry.target &gt; 0 then
+            local copy = table.clone(entry)
+            copy.ageSeconds = math.max(0, now - entry.seenAt)
+            table.insert(candidates, copy)
+        end
+    end
+    local ranked = scoring.rank(candidates)
+    if #ranked &gt; 0 then
+        return { action = "join", reason = "better_public_candidate", target = ranked[1].entry.target,
+            entry = ranked[1].entry, score = ranked[1].score, reasons = ranked[1].reasons, localRate = localMax }
+    end
+    if localMax &gt;= threshold then return { action = "stay", reason = "local_not_worse", localRate = localMax } end
+    return { action = "none", reason = "no_eligible_candidate", localRate = localMax }
+end
+return Selection
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX26">
+					<Properties>
+						<string name="Name">ServerBridge</string>
+						<ProtectedString name="Source">--!nonstrict
+-- Message protocol around SharedService. No Roblox globals: event delivery and
+-- deadline scheduling are injected so the cancellation behavior is testable.
+local util = require(if script then script.Parent.Parent.core.util else "../core/util")
+local ServerBridge = {}
+ServerBridge.__index = ServerBridge
+
+function ServerBridge.new(deps: any)
+    assert(type(deps) == "table" and deps.service and type(deps.send) == "function"
+        and type(deps.delay) == "function", "bridge dependencies required")
+    return setmetatable({ service = deps.service, send = deps.send, delay = deps.delay, alive = true }, ServerBridge)
+end
+
+local function sequence(v)
+    return util.isFinite(v) and v &gt;= 0 and v &lt;= 9e15 and v == math.floor(v)
+end
+function ServerBridge:reply(player, message)
+    if self.alive then pcall(self.send, player, message) end
+end
+function ServerBridge:handle(player: any, message: any)
+    if not self.alive or player == nil or type(message) ~= "table" or not sequence(message.seq) then return end
+    local op, seq = message.op, message.seq
+    if op == "consent" then
+        local ok, result = self.service:setConsent(player, seq, message.read, message.share)
+        if ok then
+            self:reply(player, { op = "consent_result", seq = seq, ok = true,
+                read = result.read, share = result.share, leaseSeconds = result.leaseSeconds })
+        else
+            self:reply(player, { op = "consent_result", seq = seq, ok = false, error = result })
+        end
+    elseif op == "cancel_join" then
+        self.service:cancelJoin(player)
+    elseif op == "cancel_feed" then
+        self.service:cancelRead(player)
+    elseif op == "feed" or op == "join" then
+        local done, timedOut = false, false
+        self.delay(8, function()
+            if done or not self.alive then return end
+            timedOut = true
+            if op == "feed" then self.service:cancelRead(player) else self.service:cancelJoin(player) end
+            self:reply(player, { op = op .. "_result", seq = seq, ok = false, error = "timeout_outcome_unknown" })
+        end)
+        local ok, result
+        if op == "feed" then
+            ok, result = self.service:readFeed(player)
+        else
+            ok, result = self.service:join(player, message.target, message.key, message.minimum, message.mode)
+        end
+        done = true
+        if not timedOut then
+            if op == "feed" and ok then
+                self:reply(player, { op = "feed_result", seq = seq, ok = true, rows = result })
+            else
+                self:reply(player, { op = op .. "_result", seq = seq, ok = ok, error = result })
+            end
+        end
+    end
+end
+function ServerBridge:stop() self.alive = false end
+return ServerBridge
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX27">
+					<Properties>
+						<string name="Name">SharedService</string>
+						<ProtectedString name="Source">--!nonstrict
+-- Server-side, owner-authorized public-server directory. All I/O, clock,
+-- player presence and teleport operations are injected. The real adapter uses
+-- Roblox MemoryStore and TeleportService, not external HTTP.
+-- Adapter contract: signal failure by throwing or returning exactly `false`.
+-- A nil return counts as success because Roblox async APIs return nothing.
+local parent = if script then script.Parent.Parent else nil
+local util = require(if parent then parent.core.util else "../core/util")
+local validate = require(if parent then parent.core.validate else "../core/validate")
+local RateLimiter = require(if parent then parent.core.ratelimit else "../core/ratelimit").RateLimiter
+local Scanner = require(if script then script.Parent.Scanner else "./Scanner")
+local SharedService = {}
+SharedService.__index = SharedService
+SharedService.TTL = 45
+SharedService.LEASE = 30
+SharedService.MAX_SERVERS = 20
+SharedService.MAX_PER_SERVER = 10
+
+local function jobId(value)
+    if type(value) ~= "string" or #value ~= 36 then return false end
+    return string.match(value, "^%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$") ~= nil
+end
+SharedService.validJobId = jobId
+
+local function validRow(self, key, row, now)
+    if not jobId(key) or key == self.jobId or type(row) ~= "table"
+        or row.version ~= 1 or row.public ~= true or row.placeId ~= self.placeId
+        or type(row.entries) ~= "table" or #row.entries &gt; SharedService.MAX_PER_SERVER then return nil end
+    local observedAt = util.tonumberSafe(row.observedAt)
+    local players = util.tonumberSafe(row.players)
+    local capacity = util.tonumberSafe(row.capacity)
+    if not observedAt or observedAt &gt; now + 5 or now - observedAt &gt; SharedService.TTL
+        or not players or players &lt; 0 or players ~= math.floor(players)
+        or not capacity or capacity &lt; 1 or capacity &gt; 700 or capacity ~= math.floor(capacity)
+        or players &gt;= capacity then return nil end
+    local cleaned = {}
+    for _, raw in ipairs(row.entries) do
+        if type(raw) == "table" then
+            local safe, _ = validate.normaliseEntry({ key = raw.key, name = raw.name, rate = raw.rate,
+                provenance = raw.provenance, mutation = raw.mutation, mutationMultiplier = raw.mutationMultiplier,
+                rarityTier = raw.rarityTier })
+            if safe and safe.rate and safe.rate &gt; 0 and not safe.unresolved then table.insert(cleaned, safe) end
+        end
+    end
+    if #cleaned == 0 then return nil end
+    return { key = key, observedAt = observedAt, entries = cleaned }
+end
+
+function SharedService.new(deps: any)
+    assert(type(deps) == "table" and type(deps.now) == "function", "clock required")
+    local public = deps.isPublic == true and jobId(deps.jobId)
+        and type(deps.placeId) == "number" and deps.placeId &gt; 0 and deps.placeId == math.floor(deps.placeId)
+    return setmetatable({
+        now = deps.now, store = deps.store, snapshot = deps.snapshot, counts = deps.counts,
+        teleport = deps.teleport, present = deps.present or function() return true end,
+        jobId = deps.jobId, placeId = deps.placeId, isPublic = public == true,
+        allowRead = public == true and deps.allowRead == true,
+        allowPublish = public == true and deps.allowPublish == true,
+        allowJoin = public == true and deps.allowJoin == true,
+        states = {}, published = false, publishing = false,
+    }, SharedService)
+end
+
+local function liveConsent(self, state, purpose)
+    return state ~= nil and state[purpose] == true and self.now() &lt; state.expiresAt
+end
+function SharedService:_state(player)
+    if player == nil then return nil end
+    local state = self.states[player]
+    if not state then
+        state = { sequence = -1, generation = 0, read = false, share = false, expiresAt = 0,
+            feedLimiter = RateLimiter.new(0.1, 1), joinLimiter = RateLimiter.new(1/12, 1),
+            consentLimiter = RateLimiter.new(1, 4), targets = {}, feedEpoch = 0, readVersion = 0, joinVersion = 0,
+            reading = false, joining = false }
+        self.states[player] = state
+    end
+    return state
+end
+
+-- Latest sequence wins, including during asynchronous read/join operations.
+function SharedService:setConsent(player: any, seq: any, read: any, share: any): (boolean, any)
+    local state = self:_state(player)
+    if not state or not util.isFinite(seq) or seq &lt; 0 or seq &gt; 9e15 or seq ~= math.floor(seq) or seq &lt;= state.sequence
+        or type(read) ~= "boolean" or type(share) ~= "boolean" then return false, "invalid_consent" end
+    local nextRead = self.allowRead and read or false
+    local nextShare = self.allowPublish and share or false
+    -- Revocation must never be delayed by an exhausted consent limiter.
+    local revoking = (state.read and not nextRead) or (state.share and not nextShare) or (not read and not share)
+    if not revoking and not state.consentLimiter:allow(self.now()) then return false, "rate_limited" end
+    state.sequence = seq
+    if state.read ~= nextRead or state.share ~= nextShare then state.generation += 1 end
+    state.read, state.share = nextRead, nextShare
+    state.expiresAt = self.now() + SharedService.LEASE
+    if not nextRead then
+        table.clear(state.targets)
+        state.readVersion += 1
+        state.joinVersion += 1
+    end
+    return true, { read = nextRead, share = nextShare, sequence = seq, leaseSeconds = SharedService.LEASE }
+end
+function SharedService:removePlayer(player: any)
+    self.states[player] = nil
+end
+function SharedService:_sharing(): boolean
+    if not self.allowPublish then return false end
+    for player, state in pairs(self.states) do
+        if self.present(player) and liveConsent(self, state, "share") then return true end
+    end
+    return false
+end
+
+local function removePublished(self)
+    if type(self.store) ~= "table" or type(self.store.remove) ~= "function" then return false end
+    local ok, refused = pcall(self.store.remove, self.jobId)
+    -- Do not repeatedly send after revocation. A failed removal has a TTL bound.
+    self.published = false
+    return ok and refused ~= false
+end
+
+-- Called periodically by the server only while sharing, or once for revocation.
+-- At most one operation is in flight. A late write after revocation is removed
+-- best-effort; a failed deletion still expires under the MemoryStore TTL.
+function SharedService:publish(): (boolean, string)
+    if self.publishing then return false, "in_flight" end
+    if not self:_sharing() then
+        if self.published then
+            self.publishing = true
+            local removed = removePublished(self)
+            self.publishing = false
+            return removed, removed and "removed" or "remove_failed_ttl"
+        end
+        return false, "disabled"
+    end
+    if type(self.store) ~= "table" or type(self.store.set) ~= "function"
+        or type(self.snapshot) ~= "function" or type(self.counts) ~= "function" then return false, "unavailable" end
+    self.publishing = true
+    local okSnapshot, raw = pcall(self.snapshot)
+    local okCounts, players, capacity = pcall(self.counts)
+    if not okSnapshot or type(raw) ~= "table" or not okCounts then
+        self.publishing = false
+        return false, "snapshot_failed"
+    end
+    local scan = Scanner.scan(raw, self.now())
+    local entries = {}
+    for _, e in ipairs(scan.entries) do
+        if e.rate and e.rate &gt; 0 and not e.unresolved then
+            table.insert(entries, { key = e.key, name = e.name, rate = e.rate, provenance = e.provenance,
+                mutation = e.mutation, mutationMultiplier = e.mutationMultiplier, rarityTier = e.rarityTier })
+        end
+    end
+    table.sort(entries, function(a, b) return a.rate &gt; b.rate end)
+    while #entries &gt; SharedService.MAX_PER_SERVER do table.remove(entries) end
+    players, capacity = util.tonumberSafe(players), util.tonumberSafe(capacity)
+    if not players or players &lt; 0 or players ~= math.floor(players) or not capacity or capacity &lt; 1
+        or capacity &gt; 700 or capacity ~= math.floor(capacity) or players &gt;= capacity or #entries == 0 then
+        if self.published then removePublished(self) end
+        self.publishing = false
+        return false, "nothing_shareable"
+    end
+    if not self:_sharing() then self.publishing = false; return false, "cancelled" end
+    local row = { version = 1, public = true, placeId = self.placeId, observedAt = self.now(),
+        players = players, capacity = capacity, entries = entries }
+    local okSet, refused = pcall(self.store.set, self.jobId, row, SharedService.TTL)
+    local written = okSet and refused ~= false
+    if written then self.published = true end
+    if not self:_sharing() then
+        -- The write may have completed after revocation or thrown after a side effect.
+        removePublished(self)
+        self.publishing = false
+        return false, "cancelled"
+    end
+    self.publishing = false
+    return written, written and "published" or "publish_failed"
+end
+
+function SharedService:cancelRead(player: any)
+    local state = self.states[player]
+    if state then state.readVersion += 1 end
+end
+function SharedService:readFeed(player: any): (boolean, any)
+    local state = self.states[player]
+    if not self.allowRead or not liveConsent(self, state, "read") or not self.present(player) then return false, "disabled" end
+    if state.reading then return false, "in_flight" end
+    if not state.feedLimiter:allow(self.now()) then return false, "rate_limited" end
+    if type(self.store) ~= "table" or type(self.store.list) ~= "function" then return false, "unavailable" end
+    state.reading = true
+    local generation, version = state.generation, state.readVersion
+    local ok, rows = pcall(self.store.list, SharedService.MAX_SERVERS)
+    state.reading = false
+    if self.states[player] ~= state or state.generation ~= generation or state.readVersion ~= version
+        or not liveConsent(self, state, "read") or not self.present(player) then return false, "cancelled" end
+    if not ok or type(rows) ~= "table" or #rows &gt; SharedService.MAX_SERVERS then return false, "feed_failed" end
+    local now, result, targets = self.now(), {}, {}
+    state.feedEpoch = state.feedEpoch % 1000000 + 1
+    for index, raw in ipairs(rows) do
+        local row = type(raw) == "table" and validRow(self, raw.key, raw.value, now) or nil
+        if row then
+            local handle = "f" .. tostring(state.feedEpoch) .. ":" .. tostring(index)
+            local allowedKeys = {}
+            for _, entry in ipairs(row.entries) do
+                allowedKeys[entry.key] = true
+                table.insert(result, { key = entry.key, name = entry.name, rate = entry.rate,
+                    provenance = entry.provenance, mutation = entry.mutation, mutationMultiplier = entry.mutationMultiplier,
+                    rarityTier = entry.rarityTier, ageSeconds = math.max(0, now - row.observedAt), target = handle })
+            end
+            targets[handle] = { jobId = row.key, observedAt = row.observedAt, keys = allowedKeys }
+        end
+    end
+    state.targets = targets
+    return true, result
+end
+
+function SharedService:cancelJoin(player: any)
+    local state = self.states[player]
+    if state then state.joinVersion += 1 end
+end
+function SharedService:join(player: any, handle: any, key: any, minimum: any, mode: any): (boolean, string)
+    local state = self.states[player]
+    if not self.allowJoin or not self.allowRead or not liveConsent(self, state, "read")
+        or not self.present(player) then return false, "disabled" end
+    if state.joining then return false, "in_flight" end
+    if not state.joinLimiter:allow(self.now()) then return false, "rate_limited" end
+    if type(handle) ~= "string" or #handle &gt; 64 or not validate.id(key)
+        or not util.isFinite(minimum) or minimum &lt; 1e9 or minimum &gt; 50e9
+        or (mode ~= "manual" and mode ~= "smart") then return false, "invalid_request" end
+    local target = state.targets[handle]
+    if not target or not target.keys[key] or self.now() - target.observedAt &gt; SharedService.TTL then
+        return false, "unlisted_or_stale"
+    end
+    if type(self.store) ~= "table" or type(self.store.get) ~= "function" or type(self.teleport) ~= "function" then
+        return false, "unavailable"
+    end
+    state.joining = true
+    local generation, version = state.generation, state.joinVersion
+    local ok, value = pcall(self.store.get, target.jobId)
+    if self.states[player] ~= state or state.generation ~= generation or state.joinVersion ~= version
+        or not liveConsent(self, state, "read") or not self.present(player) then
+        state.joining = false; return false, "cancelled"
+    end
+    local row = ok and validRow(self, target.jobId, value, self.now()) or nil
+    local chosen = nil
+    if row then
+        for _, entry in ipairs(row.entries) do if entry.key == key then chosen = entry; break end end
+    end
+    if not chosen or chosen.rate &lt; minimum then state.joining = false; return false, "target_changed" end
+    if mode == "smart" then
+        local scanOk, raw = pcall(self.snapshot)
+        if not scanOk or type(raw) ~= "table" then state.joining = false; return false, "local_scan_failed" end
+        local scan = Scanner.scan(raw, self.now())
+        for _, entry in ipairs(scan.entries) do
+            if entry.rate and not entry.unresolved and entry.rate &gt;= chosen.rate then
+                state.joining = false; return false, "local_not_worse"
+            end
+        end
+    end
+    if self.states[player] ~= state or state.generation ~= generation or state.joinVersion ~= version
+        or not liveConsent(self, state, "read") or not self.present(player) then
+        state.joining = false; return false, "cancelled"
+    end
+    -- A successful call means only that Roblox accepted a request, not arrival.
+    local okTeleport, refused = pcall(self.teleport, player, target.jobId)
+    local issued = okTeleport and refused ~= false
+    state.joining = false
+    return issued, issued and "issued_not_arrived" or "teleport_failed"
+end
+return SharedService
+</ProtectedString>
+					</Properties>
+				</Item>
+			</Item>
+			<Item class="Folder" referent="RBX28">
+				<Properties>
+					<string name="Name">ui</string>
+				</Properties>
+				<Item class="ModuleScript" referent="RBX29">
+					<Properties>
+						<string name="Name">FinderPanel</string>
+						<ProtectedString name="Source">--!nonstrict
+-- Plain-Instance UI for the first-party finder. The panel owns no state: it
+-- renders Finder/ClientSession values and calls their methods. Consent is
+-- independent per capability, off by default, never persisted, and every row
+-- labels its provenance and age. Teleports are always "issued, not arrived".
+local FinderPanel = {}
+FinderPanel.__index = FinderPanel
+
+local RARITY_ORDER = { 0, 6, 7, 8, 9, 10 }
+local RARITY_NAMES = { [0] = "Any", [6] = "Mythic", [7] = "Cosmic", [8] = "Secret", [9] = "Eternal", [10] = "Divine" }
+local MAX_ROWS = 50
+
+local STATUS_TEXT = {
+    local_only = "Local scan only - feed and sharing are off.",
+    consent_pending = "Requesting consent...",
+    revocation_pending = "Revoking consent...",
+    consent_active = "Consent active (30s lease, renewed while enabled).",
+    consent_timeout = "Consent request timed out - staying local.",
+    consent_failed = "Consent was not acknowledged - staying local.",
+    owner_disabled = "The experience owner disabled that capability.",
+    server_unavailable = "Sharing service unavailable - local scan only.",
+    feed_pending = "Fetching public feed...",
+    feed_updated = "Public feed updated.",
+    feed_failed = "Feed request failed.",
+    feed_timeout = "Feed request timed out.",
+    feed_invalid = "Feed data failed validation and was discarded.",
+    join_pending = "Requesting teleport...",
+    join_issued = "Teleport requested - arrival is not guaranteed.",
+    join_failed = "Teleport rejected or the target changed.",
+    join_timeout_outcome_unknown = "Join timed out - outcome unknown.",
+    sharing_active = "Sharing this server's tagged eggs publicly.",
+    share_failed = "Publish failed; it will retry or expire.",
+}
+
+local function formatRate(rate: any): string
+    if type(rate) ~= "number" then return "unknown" end
+    if rate &gt;= 1e9 then return string.format("%.2fB/s", rate / 1e9) end
+    if rate &gt;= 1e6 then return string.format("%.2fM/s", rate / 1e6) end
+    return string.format("%.0f/s", rate)
+end
+local function formatThreshold(value: number): string
+    return string.format("%gB", value / 1e9)
+end
+local function provenanceTag(p: any): string
+    if p == "display" then return "displayed" end
+    if p == "estimate" then return "estimated" end
+    if p == "owner" then return "owner" end
+    return "unknown"
+end
+
+local function button(parent: any, text: string): any
+    local b = Instance.new("TextButton")
+    b.Text = text
+    b.TextColor3 = Color3.fromRGB(230, 230, 235)
+    b.BackgroundColor3 = Color3.fromRGB(58, 58, 70)
+    b.BorderSizePixel = 0
+    b.TextSize = 13
+    b.Font = Enum.Font.Gotham
+    b.AutoButtonColor = true
+    b.Parent = parent
+    return b
+end
+local function label(parent: any, text: string, size: number?): any
+    local l = Instance.new("TextLabel")
+    l.Text = text
+    l.TextColor3 = Color3.fromRGB(220, 220, 228)
+    l.BackgroundTransparency = 1
+    l.TextSize = size or 13
+    l.Font = Enum.Font.Gotham
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.TextWrapped = true
+    l.Parent = parent
+    return l
+end
+
+function FinderPanel.new(player: any, finder: any, session: any)
+    local self = setmetatable({ finder = finder, session = session, rows = {} }, FinderPanel)
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "MarvinFinder"
+    gui.ResetOnSpawn = false
+    self.gui = gui
+
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0, 460, 0, 430)
+    frame.Position = UDim2.new(0, 20, 0, 60)
+    frame.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+    frame.BorderSizePixel = 0
+    frame.Active = true
+    frame.Draggable = true
+    frame.Parent = gui
+    self.frame = frame
+
+    local pad = Instance.new("UIPadding")
+    pad.PaddingTop = UDim.new(0, 8); pad.PaddingLeft = UDim.new(0, 8)
+    pad.PaddingRight = UDim.new(0, 8); pad.PaddingBottom = UDim.new(0, 8)
+    pad.Parent = frame
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 6)
+    layout.FillDirection = Enum.FillDirection.Vertical
+    layout.Parent = frame
+
+    local title = label(frame, "MARVIN - first-party egg finder", 15)
+    title.Size = UDim2.new(1, 0, 0, 20)
+    self.status = label(frame, "", 12)
+    self.status.Size = UDim2.new(1, 0, 0, 30)
+    self.quality = label(frame, "", 11)
+    self.quality.Size = UDim2.new(1, 0, 0, 16)
+
+    local consents = Instance.new("Frame")
+    consents.BackgroundTransparency = 1
+    consents.Size = UDim2.new(1, 0, 0, 28)
+    consents.Parent = frame
+    local cl = Instance.new("UIListLayout")
+    cl.FillDirection = Enum.FillDirection.Horizontal
+    cl.Padding = UDim.new(0, 6)
+    cl.Parent = consents
+    self.readButton = button(consents, "")
+    self.readButton.Size = UDim2.new(0.5, -3, 1, 0)
+    self.shareButton = button(consents, "")
+    self.shareButton.Size = UDim2.new(0.5, -3, 1, 0)
+    self.readButton.MouseButton1Click:Connect(function()
+        session:setConsent(not session.desiredRead, session.desiredShare)
+        self:renderStatus()
+    end)
+    self.shareButton.MouseButton1Click:Connect(function()
+        session:setConsent(session.desiredRead, not session.desiredShare)
+        self:renderStatus()
+    end)
+
+    local toggles = Instance.new("Frame")
+    toggles.BackgroundTransparency = 1
+    toggles.Size = UDim2.new(1, 0, 0, 28)
+    toggles.Parent = frame
+    local tl = Instance.new("UIListLayout")
+    tl.FillDirection = Enum.FillDirection.Horizontal
+    tl.Padding = UDim.new(0, 6)
+    tl.Parent = toggles
+    self.smartButton = button(toggles, "")
+    self.smartButton.Size = UDim2.new(0.34, -4, 1, 0)
+    self.scopeButton = button(toggles, "")
+    self.scopeButton.Size = UDim2.new(0.33, -4, 1, 0)
+    self.rarityButton = button(toggles, "")
+    self.rarityButton.Size = UDim2.new(0.33, -4, 1, 0)
+    self.smartButton.MouseButton1Click:Connect(function()
+        if not finder:setSmartJoin(not finder.smartJoin) then
+            self.flash = "Smart Join needs feed consent first."
+        end
+        self:renderStatus()
+    end)
+    self.scopeButton.MouseButton1Click:Connect(function()
+        finder:setScope(finder.scope == "local" and "all" or "local")
+        self:render()
+    end)
+    self.rarityButton.MouseButton1Click:Connect(function()
+        local current, nextIndex = finder.preferences.minRank, 1
+        for i, rank in ipairs(RARITY_ORDER) do
+            if rank == current then nextIndex = i % #RARITY_ORDER + 1 end
+        end
+        finder:setRank(RARITY_ORDER[nextIndex])
+        self:render()
+    end)
+
+    local filters = Instance.new("Frame")
+    filters.BackgroundTransparency = 1
+    filters.Size = UDim2.new(1, 0, 0, 28)
+    filters.Parent = frame
+    local fl = Instance.new("UIListLayout")
+    fl.FillDirection = Enum.FillDirection.Horizontal
+    fl.Padding = UDim.new(0, 6)
+    fl.Parent = filters
+    local function box(placeholder: string, width: number): any
+        local b = Instance.new("TextBox")
+        b.PlaceholderText = placeholder
+        b.Text = ""
+        b.TextColor3 = Color3.fromRGB(230, 230, 235)
+        b.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+        b.BorderSizePixel = 0
+        b.TextSize = 13
+        b.Font = Enum.Font.Gotham
+        b.ClearTextOnFocus = false
+        b.Size = UDim2.new(width, -4, 1, 0)
+        b.Parent = filters
+        return b
+    end
+    self.searchBox = box("search name/mutation", 0.4)
+    self.serverMinBox = box("feed min B/s", 0.3)
+    self.smartMinBox = box("smart join min B/s", 0.3)
+    self.searchBox.FocusLost:Connect(function()
+        finder:setQuery(self.searchBox.Text)
+        self:render()
+    end)
+    self.serverMinBox.FocusLost:Connect(function()
+        local ok = finder:setThreshold("serversMinValue", self.serverMinBox.Text)
+        if not ok then self.flash = "Feed minimum must be 1B-50B." end
+        self:render()
+    end)
+    self.smartMinBox.FocusLost:Connect(function()
+        local ok = finder:setThreshold("autoJoinMinValue", self.smartMinBox.Text)
+        if not ok then self.flash = "Smart join minimum must be 1B-50B." end
+        self:render()
+    end)
+
+    self.refreshButton = button(frame, "Refresh local scan")
+    self.refreshButton.Size = UDim2.new(1, 0, 0, 26)
+    self.refreshButton.MouseButton1Click:Connect(function()
+        finder:refresh()
+        self:render()
+    end)
+
+    local list = Instance.new("ScrollingFrame")
+    list.Size = UDim2.new(1, 0, 1, -196)
+    list.CanvasSize = UDim2.new(0, 0, 0, 0)
+    list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    list.ScrollBarThickness = 6
+    list.BackgroundColor3 = Color3.fromRGB(32, 32, 42)
+    list.BorderSizePixel = 0
+    list.Parent = frame
+    local ll = Instance.new("UIListLayout")
+    ll.Padding = UDim.new(0, 4)
+    ll.Parent = list
+    self.list = list
+
+    gui.Parent = player:WaitForChild("PlayerGui")
+    self:render()
+    return self
+end
+
+function FinderPanel:_maybeSmartJoin()
+    -- Mirrors legacy Smart Join, gated on consent and revalidated server-side.
+    if not self.finder.smartJoin or self.session.joinPending then return end
+    local choice = self.finder:choose()
+    if choice.action == "join" then
+        self.session:requestJoin(choice.target, choice.entry.key, "smart")
+    end
+end
+
+function FinderPanel:renderStatus()
+    local session = self.session
+    local text = self.flash or STATUS_TEXT[session.status] or tostring(session.status)
+    self.flash = nil
+    self.status.Text = text
+    local view = self.finder:view()
+    self.quality.Text = string.format("rows %d | coverage %.1f%% (%s) | scope %s",
+        view.summary.count, view.quality.coverage, view.quality.grade, view.scope)
+    local readOn = self.finder.readConsent
+    local shareOn = self.finder.shareConsent
+    self.readButton.Text = "View public feed: " .. (readOn and "ON" or "OFF")
+    self.shareButton.Text = "Share this server: " .. (shareOn and "ON" or "OFF")
+    self.smartButton.Text = "Smart Join: " .. (self.finder.smartJoin and "ON" or "OFF")
+    self.scopeButton.Text = "Scope: " .. (view.scope == "all" and "Local+Feed" or "Local")
+    local rank = self.finder.preferences.minRank
+    self.rarityButton.Text = "Rarity: " .. (RARITY_NAMES[rank] or tostring(rank))
+end
+
+function FinderPanel:render()
+    if not self.gui.Parent then return end
+    local finder = self.finder
+    self:renderStatus()
+    self.serverMinBox.Text = formatThreshold(finder.preferences.serversMinValue)
+    self.smartMinBox.Text = formatThreshold(finder.preferences.autoJoinMinValue)
+    for _, child in ipairs(self.list:GetChildren()) do
+        if not child:IsA("UIListLayout") then child:Destroy() end
+    end
+    local view = finder:view()
+    local shown = 0
+    for _, row in ipairs(view.rows) do
+        if shown &gt;= MAX_ROWS then break end
+        shown += 1
+        local entry = row.entry
+        local line = Instance.new("Frame")
+        line.Size = UDim2.new(1, -8, 0, 40)
+        line.BackgroundColor3 = entry.source == "shared"
+            and Color3.fromRGB(38, 44, 60) or Color3.fromRGB(42, 42, 52)
+        line.BorderSizePixel = 0
+        line.Parent = self.list
+        local text = label(line, "", 12)
+        text.Size = UDim2.new(1, -70, 1, 0)
+        text.Position = UDim2.new(0, 6, 0, 0)
+        local age = entry.ageSeconds and string.format("%ds ago", math.floor(entry.ageSeconds)) or "age unknown"
+        local mut = entry.mutation and (" | " .. entry.mutation) or ""
+        text.Text = string.format("%s - %s (%s, %s)%s", entry.name, formatRate(entry.rate),
+            provenanceTag(entry.provenance), age, mut)
+        if entry.source == "shared" and entry.target and finder.readConsent then
+            local join = button(line, "Join")
+            join.Size = UDim2.new(0, 56, 0, 28)
+            join.Position = UDim2.new(1, -62, 0, 6)
+            join.MouseButton1Click:Connect(function()
+                self.session:requestJoin(entry.target, entry.key, "manual")
+                self:renderStatus()
+            end)
+        end
+    end
+    if shown == 0 then
+        local empty = label(self.list, "No eggs match the current filters.", 12)
+        empty.Size = UDim2.new(1, -8, 0, 24)
+    end
+    self:_maybeSmartJoin()
+end
+
+return FinderPanel
+</ProtectedString>
+					</Properties>
+				</Item>
+			</Item>
+		</Item>
+	</Item>
+	<Item class="ServerScriptService" referent="RBX30">
+		<Properties>
+			<string name="Name">ServerScriptService</string>
+		</Properties>
+		<Item class="Script" referent="RBX31">
+			<Properties>
+				<string name="Name">MarvinServer</string>
+				<bool name="Disabled">false</bool>
+				<ProtectedString name="Source">--!nonstrict
+-- MARVIN first-party server lifecycle. Participates only on public servers of
+-- the owner's own experience: Studio play-tests (empty JobId), private and
+-- reserved servers return early and create no remote, no store traffic.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+
+local Marvin = ReplicatedStorage:WaitForChild("Marvin")
+local SharedService = require(Marvin.product.SharedService)
+local ServerBridge = require(Marvin.product.ServerBridge)
+local FieldSource = require(Marvin.adapters.FieldSource)
+local OwnerConfig = require(Marvin.adapters.Roblox.OwnerConfig)
+local MemoryStoreDirectory = require(Marvin.adapters.Roblox.MemoryStoreDirectory)
+local TeleportAdapter = require(Marvin.adapters.Roblox.TeleportAdapter)
+
+local jobId, placeId = game.JobId, game.PlaceId
+if jobId == "" or game.PrivateServerId ~= "" or game.PrivateServerOwnerId ~= 0 then
+    return
+end
+
+local publishInterval = OwnerConfig.publishIntervalSeconds
+if type(publishInterval) ~= "number" then publishInterval = 15 end
+publishInterval = math.max(5, math.min(60, publishInterval))
+
+local service = SharedService.new({
+    now = os.clock,
+    store = MemoryStoreDirectory,
+    snapshot = function() return FieldSource.collect(CollectionService, workspace) end,
+    counts = function() return #Players:GetPlayers(), Players.MaxPlayers end,
+    teleport = TeleportAdapter.forPlace(placeId),
+    present = function(p) return p ~= nil and p.Parent == Players end,
+    jobId = jobId,
+    placeId = placeId,
+    isPublic = true,
+    allowRead = OwnerConfig.allowRead == true,
+    allowPublish = OwnerConfig.allowPublish == true,
+    allowJoin = OwnerConfig.allowJoin == true,
+})
+
+local remote = Instance.new("RemoteEvent")
+remote.Name = "MarvinRemote"
+remote.Parent = Marvin
+
+local bridge = ServerBridge.new({
+    service = service,
+    send = function(player, message) remote:FireClient(player, message) end,
+    delay = function(seconds, fn) task.delay(seconds, fn) end,
+})
+
+remote.OnServerEvent:Connect(function(player, message)
+    local ok = pcall(bridge.handle, bridge, player, message)
+    if not ok then
+        -- Never let a bad message strand in-flight work.
+        service:cancelRead(player)
+        service:cancelJoin(player)
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    service:removePlayer(player)
+    task.spawn(function() service:publish() end) -- best-effort removal
+end)
+
+local alive = true
+task.spawn(function()
+    while alive do
+        service:publish() -- no-op unless a present player opted in to sharing
+        task.wait(publishInterval)
+    end
+end)
+
+game:BindToClose(function()
+    alive = false
+    bridge:stop()
+    table.clear(service.states)
+    pcall(service.publish, service) -- remove the listing; the TTL is the backstop
+end)
+</ProtectedString>
+			</Properties>
+		</Item>
+	</Item>
+	<Item class="StarterPlayer" referent="RBX32">
+		<Properties>
+			<string name="Name">StarterPlayer</string>
+		</Properties>
+		<Item class="StarterPlayerScripts" referent="RBX33">
+			<Properties>
+				<string name="Name">StarterPlayerScripts</string>
+			</Properties>
+			<Item class="LocalScript" referent="RBX34">
+				<Properties>
+					<string name="Name">MarvinClient</string>
+					<bool name="Disabled">false</bool>
+					<ProtectedString name="Source">--!nonstrict
+-- MARVIN first-party client lifecycle. Everything is local-only until the
+-- player explicitly opts in through the panel; no background traffic, no
+-- persistence, no key gate, no external HTTP.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+
+local Marvin = ReplicatedStorage:WaitForChild("Marvin", 10)
+if not Marvin then return end
+
+local Finder = require(Marvin.product.Finder)
+local ClientSession = require(Marvin.product.ClientSession)
+local FieldSource = require(Marvin.adapters.FieldSource)
+local FinderPanel = require(Marvin.ui.FinderPanel)
+
+-- Absent on private/reserved servers and Studio play-tests: stay local-only.
+local remote = Marvin:WaitForChild("MarvinRemote", 15)
+local player = Players.LocalPlayer
+
+local finder = Finder.new({
+    now = os.clock,
+    source = function() return FieldSource.collect(CollectionService, workspace) end,
+})
+
+local session = ClientSession.new({
+    finder = finder,
+    now = os.clock,
+    send = function(message)
+        if remote == nil then return false end
+        remote:FireServer(message)
+        return true
+    end,
+})
+
+if remote then
+    remote.OnClientEvent:Connect(function(message) session:handle(message) end)
+end
+
+local panel = FinderPanel.new(player, finder, session)
+
+local alive = true
+task.spawn(function()
+    while alive do
+        finder:refresh()
+        panel:render()
+        task.wait(4)
+    end
+end)
+task.spawn(function()
+    while alive do
+        session:tick()
+        panel:renderStatus()
+        task.wait(1)
+    end
+end)
+
+game:BindToClose(function()
+    alive = false
+    session:stop() -- revocation is best-effort; the server lease expires anyway
+end)
+</ProtectedString>
+				</Properties>
+			</Item>
+		</Item>
+	</Item>
+</roblox>

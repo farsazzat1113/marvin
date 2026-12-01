@@ -1,0 +1,87 @@
+# MARVIN — owner installation guide
+
+This package is installed by the **experience owner** (or a team-create
+member with publish rights) into their own experience. There is no
+player-side installer and no runtime download — after publishing, players
+just see the panel; consent is off by default for everyone.
+
+## What you get
+
+`release/dist/MarvinFinderRelease.rbxlx` — a ready-to-open XML place file:
+
+- bytes: 113,357
+- sha256: `7fc9451007501f39ce2ec83a246e23809c174c6d0b3e0b2e61149e2d343e5579`
+- generated deterministically by `release/tools/build_place.py` from
+  `release/src` + `release/default.project.json`; verified to embed all 24
+  scripts byte-identically (22 ModuleScripts, 1 server Script, 1 client
+  LocalScript). Regenerate/verify any time: `python3 tools/build_place.py
+  [--verify]`.
+
+## Install (2 minutes)
+
+**Option A — the prebuilt place file**
+
+1. Roblox Studio → **File → Open from File** → select
+   `MarvinFinderRelease.rbxlx`.
+2. Confirm the tree exists:
+   - `ReplicatedStorage/Marvin` (folders: core, net, product, adapters, ui)
+   - `ServerScriptService/MarvinServer` (Script)
+   - `StarterPlayer/StarterPlayerScripts/MarvinClient` (LocalScript)
+3. **File → Publish to Roblox As…** → pick your experience slot.
+
+**Option B — from source with Rojo**
+
+```sh
+cd release
+rojo build -o dist/MarvinFinderRelease.rbxl   # or: rojo serve
+```
+
+(Same mapping — `default.project.json` is the single source of truth for
+both paths.)
+
+## Teach the scanner what an egg is
+
+Nothing is read unless you tag it. For each egg/spawn instance in your game:
+
+```lua
+local CollectionService = game:GetService("CollectionService")
+CollectionService:AddTag(eggInstance, "MarvinObservable")
+eggInstance:SetAttribute("MarvinId", "unique-stable-id")  -- string, required
+eggInstance:SetAttribute("MarvinName", "Aurora Egg")
+eggInstance:SetAttribute("MarvinDisplayedRate", "2B/s")   -- what you show players; preferred over estimates
+-- optional:
+eggInstance:SetAttribute("MarvinBaseRate", 2e9)
+eggInstance:SetAttribute("MarvinMultiplier", 2.5)
+eggInstance:SetAttribute("MarvinMutation", "Gold")
+eggInstance:SetAttribute("MarvinRarity", 8)               -- integer 1..10
+```
+
+## Capabilities — `ReplicatedStorage/Marvin/adapters/Roblox/OwnerConfig`
+
+| Switch | Default | Meaning |
+|---|---|---|
+| `allowRead` | `true` | players *may opt in* to read the public directory |
+| `allowPublish` | **`false`** | servers broadcast tagged eggs — off until **you** opt in as owner |
+| `allowJoin` | `true` | players may request teleports to listed public servers |
+| `publishIntervalSeconds` | `15` | publish cadence (clamped 5–60) |
+
+Player consent is separate and always required in-game; owner switches only
+*permit* capabilities, never force them on players.
+
+## Honest behavior notes
+
+- Teleports are reported as **"issued, not arrived"** — Roblox may deliver a
+  player to a different public server if the target filled or shut down.
+- Private/reserved servers and Studio play-tests: the server script returns
+  early — no remote, no MemoryStore traffic.
+- MemoryStore `ListItemsAsync` is known to be flaky in Studio play-tests;
+  **verify the directory on live servers**.
+- The engine-facing adapters are statically checked (analyze/compile) but
+  this project has not yet had an in-engine verification pass — test on a
+  live server before announcing the feature.
+
+## Checks
+
+`release/tools/check.sh`: analyzer clean (31 files), compile clean, boundary
+clean (pure `core/`+`net/`), 60/60 release tests, 118/118 reference fixture
+tests, and distribution-artifact verification.
