@@ -10,6 +10,7 @@ function ClientSession.new(deps: any)
     local now = deps.now()
     local first = util.isFinite(now) and math.max(0, math.floor(now * 1000000)) or 0
     return setmetatable({ finder = deps.finder, now = deps.now, send = deps.send, alive = true,
+        noteTarget = type(deps.noteTarget) == "function" and deps.noteTarget or nil,
         sequence = first, desiredRead = false, desiredShare = false, consentPending = nil,
         feedPending = nil, joinPending = nil, lastConsentAt = -math.huge, lastFeedAt = -math.huge,
         status = "local_only" }, ClientSession)
@@ -67,13 +68,16 @@ function ClientSession:requestJoin(target: any, key: any, mode: string): boolean
         or (mode ~= "manual" and mode ~= "smart") or (mode == "smart" and not self.finder.smartJoin)
         or type(target) ~= "string" or type(key) ~= "string" then return false end
     local seq = self:_next()
-    self.joinPending = { seq = seq, generation = self.finder:feedGeneration(), at = self.now() }
+    self.joinPending = { seq = seq, generation = self.finder:feedGeneration(), at = self.now(), target = target, key = key, mode = mode }
     local minimum = mode == "smart" and self.finder.preferences.autoJoinMinValue or self.finder.preferences.serversMinValue
     self.status = "join_pending"
     if not self:_send({ op = "join", seq = seq, target = target, key = key,
         minimum = minimum, mode = mode }) then
         self.joinPending = nil; self.status = "server_unavailable"; return false
     end
+    -- Let the host stamp the target (e.g. TeleportService settings) so a
+    -- redirect on arrival can be recognised after the hop.
+    if self.noteTarget then pcall(self.noteTarget, target) end
     return true
 end
 function ClientSession:cancelJoin()
@@ -110,8 +114,10 @@ function ClientSession:handle(message: any)
         if message.ok == true then
             local ok = self.finder:setShared(message.rows, pending.generation)
             self.status = ok and "feed_updated" or "feed_invalid"
+            if not ok then self.finder:noteFeedError("feed_invalid") end
         else
             self.status = "feed_failed"
+            self.finder:noteFeedError(message.error)
         end
     elseif message.op == "join_result" then
         local pending = self.joinPending
@@ -121,6 +127,9 @@ function ClientSession:handle(message: any)
             self.finder:setSmartJoin(false)
             self.status = "join_issued"
         else
+            -- Legacy parity (UNKNOWN.lua:2603-2608): a failed target is skipped
+            -- for the failure TTL before Smart Join considers it again.
+            self.finder:noteJoinFailed(pending.target)
             self.status = "join_failed"
         end
     elseif message.op == "share_status" and self.finder.shareConsent then
@@ -143,9 +152,18 @@ function ClientSession:tick()
         self.feedPending = nil
         self:_send({ op = "cancel_feed", seq = self:_next() })
         self.status = "feed_timeout"
+        self.finder:noteFeedError("feed_timeout")
     end
     if self.joinPending and now - self.joinPending.at >= 10 then
+        local timedOut = self.joinPending
         self:cancelJoin()
+        -- Legacy parity (UNKNOWN.lua:1664-1671): a Smart Join timeout marks
+        -- the target failed (180s skip) and moves to the next candidate; a
+        -- manual-join timeout only clears the pending state
+        -- (UNKNOWN.lua:2603).
+        if timedOut.mode == "smart" then
+            self.finder:noteJoinFailed(timedOut.target)
+        end
         self.status = "join_timeout_outcome_unknown"
     end
     if (self.desiredRead or self.desiredShare) and not self.consentPending and now - self.lastConsentAt >= 15 then

@@ -4,13 +4,25 @@
 -- independent per capability, off by default, never persisted, and every row
 -- labels its provenance and age. Teleports are always "issued, not arrived".
 local parse = require(if script then script.Parent.Parent.core.parse else "../core/parse")
+local present = require(if script then script.Parent.Parent.core.present else "../core/present")
 local FinderPanel = {}
 
 FinderPanel.__index = FinderPanel
 
-local RARITY_ORDER = { 0, 6, 7, 8, 9, 10 }
-local RARITY_NAMES = { [0] = "Any", [6] = "Mythic", [7] = "Cosmic", [8] = "Secret", [9] = "Eternal", [10] = "Divine" }
+-- Canonical rarity menu lives in core.present (legacy parity, UNKNOWN.lua:1626).
+local RARITY_ORDER = present.RARITY_ORDER
+local RARITY_NAMES = present.RARITY_NAMES
 local MAX_ROWS = 50
+
+-- Band colors for present.weightBand (legacy weightPresentation colors,
+-- UNKNOWN.lua:3002-3019: red/yellow/green, neutral grey).
+local BAND_COLORS = {
+    low = Color3.fromRGB(245, 85, 85),
+    mid = Color3.fromRGB(255, 210, 75),
+    high = Color3.fromRGB(100, 240, 140),
+    neutral = Color3.fromRGB(220, 224, 235),
+    none = Color3.fromRGB(220, 224, 235),
+}
 
 local STATUS_TEXT = {
     local_only = "Local scan only - feed and sharing are off.",
@@ -34,11 +46,10 @@ local STATUS_TEXT = {
     share_failed = "Publish failed; it will retry or expire.",
 }
 
--- Display formatting comes from core.parse (single source of truth, with the
--- decoded script's trailing-zero trim). Values may be unknown, never invented.
+-- Display formatting: values may be unknown, never invented. Rate text comes
+-- from core.present (legacy money() layout), thresholds from core.parse.
 local function formatRate(rate: any): string
-    if type(rate) ~= "number" then return "unknown" end
-    return parse.formatCompact(rate) .. "/s"
+    return present.rateText(rate)
 end
 local function provenanceTag(p: any): string
     if p == "display" then return "displayed" end
@@ -118,6 +129,9 @@ function FinderPanel.new(player: any, finder: any, session: any)
     self.status.Size = UDim2.new(1, 0, 0, 30)
     self.quality = label(frame, "", 11)
     self.quality.Size = UDim2.new(1, 0, 0, 16)
+    -- Connection status for the public feed: off / connecting / ok / error.
+    self.feedLine = label(frame, "", 11)
+    self.feedLine.Size = UDim2.new(1, 0, 0, 16)
 
     local consents = Instance.new("Frame")
     consents.BackgroundTransparency = 1
@@ -221,7 +235,7 @@ function FinderPanel.new(player: any, finder: any, session: any)
     end)
 
     local list = Instance.new("ScrollingFrame")
-    list.Size = UDim2.new(1, 0, 1, -196)
+    list.Size = UDim2.new(1, 0, 1, -218)
     list.CanvasSize = UDim2.new(0, 0, 0, 0)
     list.AutomaticCanvasSize = Enum.AutomaticSize.Y
     list.ScrollBarThickness = 6
@@ -244,6 +258,13 @@ function FinderPanel:_maybeSmartJoin()
     local choice = self.finder:choose()
     if choice.action == "join" then
         self.session:requestJoin(choice.target, choice.entry.key, "smart")
+    elseif choice.action == "stay" then
+        -- Legacy: "top egg is already in this server!" (UNKNOWN.lua:2507)
+        self.flash = "Smart Join: the best egg is already in this server."
+    elseif choice.reason == "no_eligible_candidate" then
+        -- Legacy standby/sniper mode (UNKNOWN.lua:2564-2568): keep listening.
+        self.flash = "Smart Join: listening for a server at or above "
+            .. parse.formatCompact(self.finder.preferences.autoJoinMinValue) .. "/s..."
     end
 end
 
@@ -257,6 +278,18 @@ function FinderPanel:renderStatus()
     local trendArrow = ({ rising = "↑", falling = "↓" })[view.trend] or "→"
     self.quality.Text = string.format("rows %d | coverage %.1f%% (%s) | trend %s | scope %s",
         view.summary.count, view.quality.coverage, view.quality.grade, trendArrow, view.scope)
+    -- Connection status (legacy reportStatus/queryStatus line): the feed is
+    -- off, connecting, healthy with a freshness age, or in its last error.
+    local feed = view.feed
+    if feed.state == "off" then
+        self.feedLine.Text = "feed: off (consent required)"
+    elseif feed.state == "connecting" then
+        self.feedLine.Text = "feed: connecting..."
+    elseif feed.state == "error" then
+        self.feedLine.Text = "feed: error - " .. tostring(feed.error or "unknown")
+    else
+        self.feedLine.Text = string.format("feed: ok, %ds ago (%d entries)", feed.ageSeconds or 0, feed.count)
+    end
     local readOn = self.finder.readConsent
     local shareOn = self.finder.shareConsent
     self.readButton.Text = "View public feed: " .. (readOn and "ON" or "OFF")
@@ -270,6 +303,7 @@ end
 function FinderPanel:render()
     if not self.gui.Parent then return end
     local finder = self.finder
+    local session = self.session
     self:renderStatus()
     self.serverMinBox.Text = parse.formatCompact(finder.preferences.serversMinValue)
     self.smartMinBox.Text = parse.formatCompact(finder.preferences.autoJoinMinValue)
@@ -292,22 +326,68 @@ function FinderPanel:render()
         text.Size = UDim2.new(1, -70, 1, 0)
         text.Position = UDim2.new(0, 6, 0, 0)
         local age = entry.ageSeconds and string.format("%ds ago", math.floor(entry.ageSeconds)) or "age unknown"
-        local mut = entry.mutation and (" | " .. entry.mutation) or ""
+        -- Mutation display names are canonicalised by core.present (legacy
+        -- mutationNames: golden/silver/rainbow first, "Unknown" honoured).
+        local names = present.mutationNames(entry)
+        local mut = #names > 0 and (" | " .. table.concat(names, ", ")) or ""
         local rarity = entry.rarityTier and RARITY_NAMES[entry.rarityTier]
-        text.Text = string.format("%s - %s (%s, %s)%s%s", entry.name, formatRate(entry.rate),
-            provenanceTag(entry.provenance), age, mut, rarity and (" | " .. rarity) or "")
+        local weightText, band = present.weightBand({ scale = entry.mutationMultiplier })
+        local chip = weightText ~= "—" and (" " .. weightText) or ""
+        text.Text = string.format("%s - %s (%s, %s)%s%s%s", entry.name, formatRate(entry.rate),
+            provenanceTag(entry.provenance), age, mut, rarity and (" | " .. rarity) or "", chip)
+        text.TextColor3 = BAND_COLORS[band] or BAND_COLORS.neutral
+        -- Join presentation mirrors legacy joinPresentation: HERE for local
+        -- rows, JOINING for the in-flight target, JOIN otherwise. The release
+        -- never lists full/taken servers (the server adapter filters them).
+        local stateLabel, stateEnabled = present.joinState(entry, {
+            myServer = view.scope == "local",
+            joining = session.joinPending ~= nil,
+            joiningKey = session.joinPending and session.joinPending.key or nil,
+        })
         if entry.source == "shared" and entry.target and finder.readConsent then
-            local join = button(line, "Join")
+            local join = button(line, stateLabel == "JOIN" and "Join" or stateLabel == "JOINING" and "Joining..." or stateLabel)
             join.Size = UDim2.new(0, 56, 0, 28)
             join.Position = UDim2.new(1, -62, 0, 6)
-            join.MouseButton1Click:Connect(function()
-                self.session:requestJoin(entry.target, entry.key, "manual")
-                self:renderStatus()
-            end)
+            -- Legacy joinPresentation colors (UNKNOWN.lua:2542-2544): taken
+            -- red, full red, here grey, otherwise green.
+            join.BackgroundColor3 = stateLabel == "TAKEN" and Color3.fromRGB(235, 55, 65)
+                or (stateLabel == "FULL") and Color3.fromRGB(255, 75, 85)
+                or (stateLabel == "HERE") and Color3.fromRGB(86, 90, 100)
+                or Color3.fromRGB(40, 160, 85)
+            join.Active = stateEnabled
+            join.AutoButtonColor = stateEnabled
+            if stateEnabled then
+                join.MouseButton1Click:Connect(function()
+                    self.session:requestJoin(entry.target, entry.key, "manual")
+                    self:renderStatus()
+                end)
+            end
+        elseif entry.source ~= "shared" then
+            local here = button(line, "Here")
+            here.Size = UDim2.new(0, 56, 0, 28)
+            here.Position = UDim2.new(1, -62, 0, 6)
+            here.Active = false
+            here.AutoButtonColor = false
+            here.BackgroundColor3 = Color3.fromRGB(86, 90, 100) -- legacy HERE grey
         end
     end
     if shown == 0 then
-        local empty = label(self.list, "No eggs match the current filters.", 12)
+        -- Loading, error and empty states, in priority order.
+        local emptyText = "No eggs match the current filters."
+        if session.feedPending then
+            emptyText = "Loading public feed..."
+        elseif view.scope == "all" and view.readConsent then
+            if view.feed.state == "error" then
+                emptyText = "Public feed unavailable (" .. tostring(view.feed.error) .. ")."
+            elseif view.feed.state == "connecting" then
+                emptyText = "Connecting to the public feed..."
+            elseif view.feed.state == "ok" then
+                emptyText = "No servers report eggs above your filters right now."
+            end
+        elseif view.status == "scan_failed" then
+            emptyText = "Local scan failed - fix the egg tags and press Refresh."
+        end
+        local empty = label(self.list, emptyText, 12)
         empty.Size = UDim2.new(1, -8, 0, 24)
     end
     self:_maybeSmartJoin()

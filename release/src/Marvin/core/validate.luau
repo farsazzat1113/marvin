@@ -76,6 +76,19 @@ function validate.normaliseEntry(raw: any): (any?, { any })
             return nil, { { code = "missing-or-invalid", field = "target" } }
         end
         entry.target = target
+        -- Legacy lifecycle/fullness fields (UNKNOWN.lua:1553-1567, 1314-1332):
+        -- validated here so the sighting lifecycle and Smart Join gates can
+        -- act on them; the first-party server may omit them entirely.
+        local expiresAt = util.tonumberSafe(raw.expiresAt)
+        if expiresAt and expiresAt >= 0 and expiresAt <= 9e15 then
+            entry.expiresAt = expiresAt
+        elseif raw.expiresAt ~= nil then
+            table.insert(issues, { code = "out-of-range", field = "expiresAt" })
+        end
+        if type(raw.resetEstimated) == "boolean" then entry.resetEstimated = raw.resetEstimated end
+        if raw.full == true then entry.full = true end
+        if raw.unavailable == true then entry.unavailable = true end
+        if raw.takenConfirmed == true then entry.takenConfirmed = true end
     end
     return entry, issues
 end

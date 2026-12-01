@@ -207,5 +207,63 @@ return function()
             client:tick()
             t.eq(#finder.sharedEntries, count); t.isFalse(client.alive)
         end)
+        t.it("a smart join timeout marks the target failed (legacy parity)", function()
+            -- UNKNOWN.lua:1664-1671: the 10s Smart Join timeout skips the
+            -- target for the failure TTL and moves to the next candidate.
+            setup(); database[REMOTE] = remote(); client:setConsent(true, false)
+            client:requestFeed(); finder:setSmartJoin(true)
+            local feed; for _, m in ipairs(inbox) do if m.op == "feed_result" then feed = m end end
+            local sent = {}
+            client.send = function(message) table.insert(sent, message); return true end
+            t.isTrue(client:requestJoin(feed.rows[1].target, feed.rows[1].key, "smart"))
+            now += 10; client.lastFeedAt = now -- suppress the automatic feed retry
+            client:tick()
+            t.eq(client.status, "join_timeout_outcome_unknown")
+            t.isTrue(finder.joinTracker:isFailed(feed.rows[1].target, now))
+        end)
+        t.it("a manual join timeout does NOT mark the target failed", function()
+            -- UNKNOWN.lua:2603: a manual-join timeout only clears the pending state.
+            setup(); database[REMOTE] = remote(); client:setConsent(true, false)
+            client:requestFeed()
+            local feed; for _, m in ipairs(inbox) do if m.op == "feed_result" then feed = m end end
+            local sent = {}
+            client.send = function(message) table.insert(sent, message); return true end
+            t.isTrue(client:requestJoin(feed.rows[1].target, feed.rows[1].key, "manual"))
+            now += 10; client.lastFeedAt = now
+            client:tick()
+            t.eq(client.status, "join_timeout_outcome_unknown")
+            t.isFalse(finder.joinTracker:isFailed(feed.rows[1].target, now))
+        end)
+        t.it("a rejected join marks the target failed for the TTL", function()
+            setup(); database[REMOTE] = remote(); client:setConsent(true, false)
+            client:requestFeed()
+            local feed; for _, m in ipairs(inbox) do if m.op == "feed_result" then feed = m end end
+            local sent = {}
+            client.send = function(message) table.insert(sent, message); return true end
+            t.isTrue(client:requestJoin(feed.rows[1].target, feed.rows[1].key, "manual"))
+            client:handle({op = "join_result", seq = client.joinPending.seq, ok = false, error = "teleport_rejected"})
+            t.eq(client.status, "join_failed")
+            t.isTrue(finder.joinTracker:isFailed(feed.rows[1].target, now))
+            t.isFalse(finder.joinTracker:isFailed(feed.rows[1].target, now + 181))
+        end)
+        t.it("a failed feed surfaces the reason on the connection status", function()
+            setup(); client:setConsent(true, false)
+            local sent = {}
+            client.send = function(message) table.insert(sent, message); return true end
+            t.isTrue(client:requestFeed())
+            client:handle({op = "feed_result", seq = client.feedPending.seq, ok = false, error = "store_down"})
+            t.eq(client.status, "feed_failed")
+            t.eq(finder:view().feed.state, "error")
+            t.eq(finder:view().feed.error, "store_down")
+        end)
+        t.it("stamps the join target through the noteTarget hook", function()
+            setup(); database[REMOTE] = remote(); client:setConsent(true, false)
+            client:requestFeed()
+            local feed; for _, m in ipairs(inbox) do if m.op == "feed_result" then feed = m end end
+            local noted = nil
+            client.noteTarget = function(target) noted = target end
+            t.isTrue(client:requestJoin(feed.rows[1].target, feed.rows[1].key, "manual"))
+            t.eq(noted, feed.rows[1].target) -- hop-safe redirect detection
+        end)
     end)
 end

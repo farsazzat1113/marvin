@@ -2,11 +2,28 @@
 
 **Date:** 2026-11-30 · **Branch:** `arena/f7db326c-marvin`
 **Sources inspected:** the decoded legacy script (`UNKNOWN.lua`, 4,356 lines)
-and the full first-party release tree (`release/src`, 24 files). Restore point
+and the full first-party release tree (`release/src`, 29 files). Restore point
 before this work: commit `3cf4fa5`.
 
 This document records which legacy features were ported into the release,
 which already existed, and which were deliberately excluded — with locations.
+
+## Ported in the Finder-completion phase (2026-11-30, Phase F)
+
+The full subsystem map lives in `release/docs/FINDER_ARCHITECTURE.md`.
+
+| Legacy feature (location) | Release integration |
+|---|---|
+| Feed pagination loop: 30-page cap, dedupe by key/`placeId:jobId:uid`, page-signature loop guard, `serverTime` clock offset, `localStates` merge (`UNKNOWN.lua:2400–2484`) | New pure module `core/feedpages` (injected fetch); `MemoryStoreDirectory.list` walks MemoryStore pages through it (cap 4). 11 new tests. |
+| Failed-target skip 180 s, redirect pre-mark 240 s (`UNKNOWNLastTargetJobId`) (`:1406–1417`) | New pure module `core/smartjoin` `Tracker`; `Finder:noteJoinFailed`; hop-safe persistence via new `adapters/Roblox/ClientPrefs` (documented TeleportService settings, pcall-guarded). |
+| Smart Join candidate gates + rate-desc/jobId ordering (`:1553–1581`) | `core/smartjoin.isCandidate/filterCandidates/order`; `Selection.choose` accepts `{currentTarget, isFailed}` and keeps the stricter strictly-better-than-local rule. |
+| Smart Join timeout marks target failed and advances; manual timeout only clears (`:1664–1671`, `:2603`) | `ClientSession:tick` (mode-aware) + `handle(join_result)`; regression tests both ways. |
+| Sighting deadlines, retirement tombstones, 60k cap (`:1314–1332`); rank-one 5 s quarantine (`:1290–1296`); 2 s dirty-only save throttle + validated restore (`:1296–1340`) | New pure module `core/lifecycle`; applied to shared rows in `Finder:view()` (display + quarantine) and `Finder:choose()` (candidate gate). Session-scoped (no client filesystem by design). |
+| `mutationNames` (`:3022–3044`), `weightPresentation` bands (`:2998–3020`), `joinPresentation` states + colors (`:3250–3260`, `:2542–2544`), `money()` (`:3083–3086`), rarity menu (`:1626`) | New pure module `core/present`; `FinderPanel` renders names, band colors and JOIN/TAKEN/FULL/HERE/JOINING states from it. |
+| Connection/status line (`queryStatus`/`reportStatus`) | `Finder:view().feed` {off/connecting/ok/error, age, count, error} + panel feed line; loading/error/empty states on the list. |
+| Smart Join/min-value persistence via TeleportSettings (`:1301–1304`, `:1641–1643`) | `ClientPrefs.load/saveSmartJoin` (bounds-validated; consent is never persisted); wired in `client/init.client.luau` with change detection. |
+| Feed wire fields `expiresAt/resetEstimated/full/unavailable/takenConfirmed` | `validate.normaliseEntry` now validates and passes them through on shared rows so the lifecycle and candidate gates function on feed data. |
+| "top egg already in this server" / "listening for top egg" flashes (`:1533`, `:1589`) | `FinderPanel:_maybeSmartJoin` renders both standby states. |
 
 ## Ported in this change
 

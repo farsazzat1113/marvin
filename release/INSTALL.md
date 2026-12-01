@@ -9,11 +9,11 @@ just see the panel; consent is off by default for everyone.
 
 `release/package/MarvinFinderRelease.rbxlx` — a ready-to-open XML place file:
 
-- bytes: 114,925
-- sha256: `58c6a9370e2b781aab22a287c784f5789614bbba13b5c638c361215e4a0af887`
+- bytes: 156,724
+- sha256: `38535a59a7d0863242f31be192262f5b7c8781a4153d88b498692f72f9ce7508`
 - generated deterministically by `release/tools/build_place.py` from
-  `release/src` + `release/default.project.json`; verified to embed all 24
-  scripts byte-identically (22 ModuleScripts, 1 server Script, 1 client
+  `release/src` + `release/default.project.json`; verified to embed all 29
+  scripts byte-identically (27 ModuleScripts, 1 server Script, 1 client
   LocalScript). Regenerate/verify any time: `python3 tools/build_place.py
   [--verify]`.
 

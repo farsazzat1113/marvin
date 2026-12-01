@@ -44,8 +44,14 @@ return function()
                 { key = "shared-c", rate = 3e9, target = "invalid target", ageSeconds = 2 },
             }, finder:feedGeneration()))
             t.eq(#finder.sharedEntries, 1)
+            -- Rank-one quarantine (legacy publicPriorityVisible,
+            -- UNKNOWN.lua:1290-1296): a brand-new top shared report stays
+            -- hidden for five seconds after its first sighting.
+            t.eq(finder:view().rows[1].entry.name, "Aurora")
+            clock += 5
             local v = finder:view()
             t.eq(v.rows[1].entry.name, "Better"); t.notNil(v.rows[1].breakdown.rate)
+            t.eq(v.rows[1].entry.displayRank, 1)
             t.eq(finder:choose().action, "join"); t.eq(finder:choose().target, "f1:1")
             clock += 46; t.eq(finder:choose().action, "none"); t.eq(#finder:view().rows, 2)
         end)
@@ -98,6 +104,82 @@ return function()
             finder:stop(); finder:stop()
             t.isFalse(finder:setShared({}, g)); t.isFalse(finder:refresh()); t.isFalse(finder:setScope("all"))
             t.isFalse(finder.readConsent); t.isFalse(finder.shareConsent)
+        end)
+        t.it("exposes the feed connection state (off/connecting/ok/error)", function()
+            setup()
+            t.eq(finder:view().feed.state, "off")
+            finder:setConsent(true, false)
+            t.eq(finder:view().feed.state, "connecting") -- consent, no data yet
+            finder:noteFeedError("http_503")
+            t.eq(finder:view().feed.state, "error")
+            t.eq(finder:view().feed.error, "http_503")
+            t.isTrue(finder:setShared({ {key="a", rate=3e9, target="f1:1", ageSeconds=1} }, finder:feedGeneration()))
+            local feed = finder:view().feed
+            t.eq(feed.state, "ok"); t.eq(feed.count, 1); t.eq(feed.ageSeconds, 0)
+            clock += 7
+            t.eq(finder:view().feed.ageSeconds, 7)
+            -- Revoking consent clears the bookkeeping back to off.
+            finder:setConsent(false, false)
+            t.eq(finder:view().feed.state, "off"); t.eq(finder:view().feed.count, 0)
+        end)
+        t.it("never selects the caller's own server as a join target", function()
+            setup() -- clock = 100
+            local f = Finder.new({ now = function() return clock end, source = function() return {} end,
+                currentTarget = "self-job" })
+            f:setConsent(true, false); f:setScope("all")
+            t.isTrue(f:setShared({
+                { key = "mine", rate = 9e9, target = "self-job", ageSeconds = 1 },
+                { key = "other", rate = 5e9, target = "f1:other", ageSeconds = 1 },
+            }, f:feedGeneration()))
+            local choice = f:choose()
+            t.eq(choice.action, "join"); t.eq(choice.target, "f1:other")
+        end)
+        t.it("skips failed targets for the failure TTL (legacy failedJobIds)", function()
+            setup(); finder:setConsent(true, false); finder:setScope("all")
+            t.isTrue(finder:setThreshold("autoJoinMinValue", "5B")) -- above locals: no "stay"
+            t.isTrue(finder:setShared({ {key="a", rate=6e9, target="f1:9", ageSeconds=1} }, finder:feedGeneration()))
+            t.eq(finder:choose().target, "f1:9")
+            finder:noteJoinFailed("f1:9")
+            t.eq(finder:choose().action, "none") -- skipped for 180s
+            clock += 181
+            -- The TTL has expired; a fresh sighting of the same server (the
+            -- feed repolls every 10s) is joinable again.
+            t.isTrue(finder:setShared({ {key="a", rate=6e9, target="f1:9", ageSeconds=0} }, finder:feedGeneration()))
+            t.eq(finder:choose().target, "f1:9")
+        end)
+        t.it("retires shared reports whose deadline passes (tombstones)", function()
+            setup(); finder:refresh(); finder:setConsent(true, false); finder:setScope("all")
+            t.isTrue(finder:setThreshold("autoJoinMinValue", "5B"))
+            t.isTrue(finder:setShared({ {key="x", name="Doomed", rate=6e9, target="f1:5",
+                ageSeconds=1, resetEstimated=false, expiresAt=clock+8} }, finder:feedGeneration()))
+            -- First view starts the rank-one quarantine; the deadline (8s) is later.
+            t.eq(finder:view().rows[1].entry.name, "Aurora")
+            clock += 6 -- quarantine over, deadline not yet
+            t.eq(finder:view().rows[1].entry.name, "Doomed")
+            t.eq(finder:choose().target, "f1:5")
+            clock += 3 -- deadline passed: retired from view AND candidates
+            t.eq(finder:view().rows[1].entry.name, "Aurora")
+            t.eq(finder:choose().action, "none")
+            -- Tombstone: re-sharing the same key never revives it.
+            t.isTrue(finder:setShared({ {key="x", name="Doomed", rate=9e9, target="f1:5",
+                ageSeconds=0, resetEstimated=false, expiresAt=clock+100} }, finder:feedGeneration()))
+            for _, row in ipairs(finder:view().rows) do
+                t.neq(row.entry.key, "x")
+            end
+            t.eq(finder:choose().action, "none")
+        end)
+        t.it("keeps full servers visible with a disabled join state", function()
+            setup(); finder:refresh(); finder:setConsent(true, false); finder:setScope("all")
+            t.isTrue(finder:setShared({ {key="fullone", name="Packed", rate=6e9, target="f1:7",
+                ageSeconds=1, full=true} }, finder:feedGeneration()))
+            finder:view() -- start the rank-one quarantine clock
+            clock += 6
+            local found = false
+            for _, row in ipairs(finder:view().rows) do
+                if row.entry.key == "fullone" then found = true end
+            end
+            t.isTrue(found) -- shown (legacy showed FULL rows)...
+            t.eq(finder:choose().action, "stay") -- ...but never a candidate
         end)
     end)
 end

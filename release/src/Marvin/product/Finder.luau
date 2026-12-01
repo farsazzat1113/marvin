@@ -7,6 +7,8 @@ local parse = require(if parent then parent.core.parse else "../core/parse")
 local stats = require(if parent then parent.core.stats else "../core/stats")
 local scoring = require(if parent then parent.core.scoring else "../core/scoring")
 local validate = require(if parent then parent.core.validate else "../core/validate")
+local lifecycle = require(if parent then parent.core.lifecycle else "../core/lifecycle")
+local smartjoin = require(if parent then parent.core.smartjoin else "../core/smartjoin")
 local Ring = require(if parent then parent.core.ringbuffer else "../core/ringbuffer")
 local log = require(if parent then parent.core.log else "../core/log")
 local Scanner = require(if script then script.Parent.Scanner else "./Scanner")
@@ -26,6 +28,13 @@ function Finder.new(deps: any)
         quality = validate.accuracyReport({ scanned = 0, usable = 0 }),
         summary = stats.summary({}), history = Ring.new(60), events = Ring.new(100),
         status = "ready", truncated = false,
+        -- Own server handle (the client's game.JobId): never a join target.
+        currentTarget = type(deps.currentTarget) == "string" and deps.currentTarget or nil,
+        -- Legacy sighting lifecycle (deadlines, tombstones, rank-one quarantine)
+        -- and Smart Join failure tracking (180s skip after a failed teleport).
+        lifecycle = lifecycle.new({ now = deps.now }),
+        joinTracker = smartjoin.newTracker(smartjoin.FAIL_TTL),
+        feedOkAt = nil, feedError = nil, feedCount = 0,
     }, Finder)
     self.logger = log.new({ now = deps.now, sink = function(line, level, fields)
         self.events:push({ code = line, level = level, fields = fields })
@@ -71,6 +80,7 @@ function Finder:setConsent(read: boolean, share: boolean)
         self.sharedEntries = {}
         self.smartJoin = false
         self.scope = "local"
+        self.feedOkAt, self.feedError, self.feedCount = nil, nil, 0
     end
 end
 
@@ -95,8 +105,25 @@ function Finder:setShared(rows: any, generation: number): (boolean, string?)
     end
     local checked = validate.normaliseAll(candidates)
     self.sharedEntries = checked.entries
+    self.feedOkAt = now
+    self.feedError = nil
+    self.feedCount = #checked.entries
     self.logger:info("feed_received", { count = #checked.entries, rejected = checked.rejected })
     return true, nil
+end
+
+-- Feed failure bookkeeping for the connection status line. The session layer
+-- reports the last failure reason; a later successful setShared clears it.
+function Finder:noteFeedError(reason: any)
+    if not self.alive then return end
+    self.feedError = validate.shortText(tostring(reason or "feed_failed"), "feed_failed")
+end
+
+-- Smart Join failure tracking (legacy failedJobIds, UNKNOWN.lua:1406-1411):
+-- a failed target is skipped for the tracker TTL.
+function Finder:noteJoinFailed(target: any)
+    if not self.alive then return end
+    self.joinTracker:markFailed(target, self.now())
 end
 
 function Finder:setThreshold(field: string, text: any): (boolean, string?)
@@ -158,17 +185,60 @@ function Finder:view(): any
             table.insert(shown, copy)
         end
     end
+    -- Legacy parity (UNKNOWN.lua:1314-1332, 3344-3353): shared rows pass the
+    -- sighting lifecycle (deadline retirement) and the rank-one report stays
+    -- hidden for a five-second quarantine after its first sighting. The
+    -- quarantine applies to shared reports only: local rows are the owner's
+    -- own live scan and need no anti-flicker gate.
+    local ranked = scoring.rank(shown)
+    local rows = {}
+    for priorityRank, row in ipairs(ranked) do
+        local entry = row.entry
+        if entry.source ~= "shared"
+            or (self.lifecycle:allowed(entry) and self.lifecycle:visible(entry, priorityRank)) then
+            entry.displayRank = #rows + 1
+            table.insert(rows, row)
+        end
+    end
     local history = self.history:toArray()
+    -- Connection status for the UI: off / connecting / ok / error.
+    local feedState = "off"
+    if self.readConsent then
+        if self.feedError then
+            feedState = "error"
+        elseif self.feedOkAt then
+            feedState = "ok"
+        else
+            feedState = "connecting"
+        end
+    end
     return {
-        rows = scoring.rank(shown), status = self.status, truncated = self.truncated,
+        rows = rows, status = self.status, truncated = self.truncated,
         quality = self.quality, summary = self.summary, trend = stats.trend(history),
         historyCount = #history, scope = self.scope, readConsent = self.readConsent,
         shareConsent = self.shareConsent, smartJoin = self.smartJoin,
+        feed = {
+            state = feedState,
+            ageSeconds = self.feedOkAt and math.max(0, now - self.feedOkAt) or nil,
+            count = self.feedCount,
+            error = self.feedError,
+        },
     }
 end
 function Finder:choose(): any
     if not self.alive or not self.readConsent then return { action = "none", reason = "feed_disabled" } end
-    return Selection.choose(self.localEntries, self.sharedEntries, self.preferences.autoJoinMinValue, self.now())
+    local tracker = self.joinTracker
+    -- Legacy parity (UNKNOWN.lua:1553-1567): Smart Join candidates pass the
+    -- same sighting-lifecycle gate as the rendered list (deadline retirement),
+    -- re-checked again at join time (UNKNOWN.lua:2567).
+    local allowed = {}
+    for _, entry in ipairs(self.sharedEntries) do
+        if self.lifecycle:allowed(entry) then table.insert(allowed, entry) end
+    end
+    return Selection.choose(self.localEntries, allowed, self.preferences.autoJoinMinValue, self.now(), {
+        currentTarget = self.currentTarget,
+        isFailed = function(target, now) return tracker:isFailed(target, now) end,
+    })
 end
 function Finder:stop()
     if not self.alive then return end

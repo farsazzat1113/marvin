@@ -3,6 +3,10 @@ local t = require("./framework")
 local suites = {
     "./security.spec",
     "./core.spec",
+    "./feedpages.spec",
+    "./smartjoin.spec",
+    "./lifecycle.spec",
+    "./present.spec",
     "./finder.spec",
     "./shared.spec",
     "./protocol.spec",
