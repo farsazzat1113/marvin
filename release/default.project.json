@@ -1,0 +1,27 @@
+{
+    "name": "MarvinFinderRelease",
+    "tree": {
+        "$className": "DataModel",
+        "ReplicatedStorage": {
+            "$className": "ReplicatedStorage",
+            "Marvin": {
+                "$path": "src/Marvin"
+            }
+        },
+        "ServerScriptService": {
+            "$className": "ServerScriptService",
+            "MarvinServer": {
+                "$path": "src/server"
+            }
+        },
+        "StarterPlayer": {
+            "$className": "StarterPlayer",
+            "StarterPlayerScripts": {
+                "$className": "StarterPlayerScripts",
+                "MarvinClient": {
+                    "$path": "src/client"
+                }
+            }
+        }
+    }
+}

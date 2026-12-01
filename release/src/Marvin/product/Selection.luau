@@ -1,0 +1,42 @@
+--!nonstrict
+-- Selection is advisory. Server-side authorization and Roblox teleport checks
+-- must still occur immediately before an actual join request.
+local util = require(if script then script.Parent.Parent.core.util else "../core/util")
+local scoring = require(if script then script.Parent.Parent.core.scoring else "../core/scoring")
+local Selection = {}
+Selection.MAX_AGE = 45
+
+local function live(entry, now)
+    if type(entry) ~= "table" or entry.unresolved then return false end
+    local rate, seenAt = util.tonumberSafe(entry.rate), util.tonumberSafe(entry.seenAt)
+    if not rate or rate <= 0 or not seenAt then return false end
+    local age = now - seenAt
+    return age >= -2 and age <= Selection.MAX_AGE
+end
+
+function Selection.choose(localEntries: { any }, sharedEntries: { any }, threshold: number, now: number): any
+    if not util.isFinite(now) or not util.isFinite(threshold) or threshold < 0 then
+        return { action = "none", reason = "invalid_inputs" }
+    end
+    local localMax = 0
+    for _, entry in ipairs(localEntries or {}) do
+        if live(entry, now) then localMax = math.max(localMax, entry.rate) end
+    end
+    local candidates = {}
+    for _, entry in ipairs(sharedEntries or {}) do
+        if live(entry, now) and entry.rate >= threshold and entry.rate > localMax
+            and type(entry.target) == "string" and #entry.target > 0 then
+            local copy = table.clone(entry)
+            copy.ageSeconds = math.max(0, now - entry.seenAt)
+            table.insert(candidates, copy)
+        end
+    end
+    local ranked = scoring.rank(candidates)
+    if #ranked > 0 then
+        return { action = "join", reason = "better_public_candidate", target = ranked[1].entry.target,
+            entry = ranked[1].entry, score = ranked[1].score, reasons = ranked[1].reasons, localRate = localMax }
+    end
+    if localMax >= threshold then return { action = "stay", reason = "local_not_worse", localRate = localMax } end
+    return { action = "none", reason = "no_eligible_candidate", localRate = localMax }
+end
+return Selection

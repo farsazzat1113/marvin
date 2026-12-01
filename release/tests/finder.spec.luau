@@ -1,0 +1,91 @@
+--!nonstrict
+local t = require("./framework")
+local Finder = require("../src/Marvin/product/Finder")
+local Selection = require("../src/Marvin/product/Selection")
+
+return function()
+    t.describe("finder and selection integration", function()
+        local clock, calls, current
+        local finder
+        local function setup()
+            clock, calls = 100, 0
+            current = { { id = "local-a", name = "Aurora", displayedRate = "2B/s", rarityTier = 8 },
+                { id = "local-b", name = "Unknown" } }
+            finder = Finder.new({ now = function() return clock end, source = function()
+                calls += 1; return current
+            end })
+        end
+        t.it("starts local-only, scans and exposes unresolved results", function()
+            setup()
+            t.eq(calls, 0); t.isFalse(finder.readConsent); t.isFalse(finder.shareConsent)
+            t.isTrue(finder:refresh()); t.eq(calls, 1)
+            local v = finder:view()
+            t.eq(#v.rows, 2); t.eq(v.rows[1].entry.name, "Aurora")
+            t.isNil(v.rows[2].entry.rate); t.eq(v.summary.max, 2e9)
+        end)
+        t.it("enforces independent sharing and read consent", function()
+            setup(); finder:setConsent(false, true)
+            t.isTrue(finder.shareConsent); t.isFalse(finder.readConsent)
+            t.isFalse(finder:setScope("all")); t.isFalse(finder:setSmartJoin(true))
+            t.eq(finder:choose().reason, "feed_disabled")
+        end)
+        t.it("rejects late feed after revocation and clears smart join", function()
+            setup(); finder:setConsent(true, false)
+            local g = finder:feedGeneration()
+            finder:setSmartJoin(true); finder:setConsent(false, false)
+            local ok, reason = finder:setShared({ {key="a", rate=3e9, target="f1:1", ageSeconds=1} }, g)
+            t.isFalse(ok); t.eq(reason, "cancelled"); t.eq(#finder.sharedEntries, 0); t.isFalse(finder.smartJoin)
+        end)
+        t.it("normalizes feed, filters stale results and exposes score reasons", function()
+            setup(); finder:refresh(); finder:setConsent(true, false); finder:setScope("all")
+            t.isTrue(finder:setShared({
+                { key = "shared-a", name = "Better", rate = 4e9, provenance = "owner", target = "f1:1", ageSeconds = 2 },
+                { key = "shared-b", name = "Old", rate = 9e9, target = "f1:2", ageSeconds = 46 },
+                { key = "shared-c", rate = 3e9, target = "invalid target", ageSeconds = 2 },
+            }, finder:feedGeneration()))
+            t.eq(#finder.sharedEntries, 1)
+            local v = finder:view()
+            t.eq(v.rows[1].entry.name, "Better"); t.notNil(v.rows[1].breakdown.rate)
+            t.eq(finder:choose().action, "join"); t.eq(finder:choose().target, "f1:1")
+            clock += 46; t.eq(finder:choose().action, "none"); t.eq(#finder:view().rows, 2)
+        end)
+        t.it("selects only a strictly better eligible remote server", function()
+            local localRows = { {key="local", rate=3e9, seenAt=10} }
+            local shared = { {key="r", rate=4e9, seenAt=10, target="f1:1"} }
+            t.eq(Selection.choose(localRows, shared, 1e9, 11).action, "join")
+            shared[1].rate = 3e9
+            t.eq(Selection.choose(localRows, shared, 1e9, 11).action, "stay")
+            shared[1].rate = 2e9
+            t.eq(Selection.choose(localRows, shared, 1e9, 11).action, "stay")
+            shared[1].rate = 5e9; shared[1].seenAt = 100
+            t.eq(Selection.choose(localRows, shared, 1e9, 11).action, "stay")
+            t.eq(Selection.choose({}, shared, 1e9, 0/0).reason, "invalid_inputs")
+        end)
+        t.it("searches and filters without hiding unknowns", function()
+            setup(); finder:refresh(); finder:setQuery("unknown")
+            t.eq(#finder:view().rows, 1); t.isNil(finder:view().rows[1].entry.rate)
+            finder:setQuery(""); t.isTrue(finder:setThreshold("serversMinValue", "3B"))
+            t.eq(#finder:view().rows, 1); t.isNil(finder:view().rows[1].entry.rate)
+            t.isFalse(finder:setThreshold("serversMinValue", "51B"))
+            t.isTrue(finder:setRank(10)); t.eq(#finder:view().rows, 1)
+        end)
+        t.it("import preserves consent boundaries and handles legacy offsets", function()
+            setup()
+            local r = finder:import({ autoExecute = true, autoJoin = true, readFeed = true,
+                panel = {0.5, -300, 0.5, 900}, minRank = 10 })
+            t.isFalse(finder.readConsent); t.isFalse(finder.smartJoin); t.isFalse(r.config.autoExecute)
+            t.eq(finder:export().panel[2], -300); t.eq(finder:export().minRank, 10)
+        end)
+        t.it("exposes a failed source rather than silently using stale local data", function()
+            setup(); finder:refresh(); current = nil
+            t.isFalse(finder:refresh()); t.eq(finder:view().status, "scan_failed")
+            t.eq(#finder:view().rows, 0); t.eq(finder:view().quality.grade, "no-data")
+        end)
+        t.it("stop is idempotent and fences future callbacks", function()
+            setup(); finder:setConsent(true, true); local g = finder:feedGeneration()
+            finder:stop(); finder:stop()
+            t.isFalse(finder:setShared({}, g)); t.isFalse(finder:refresh()); t.isFalse(finder:setScope("all"))
+            t.isFalse(finder.readConsent); t.isFalse(finder.shareConsent)
+        end)
+    end)
+end
