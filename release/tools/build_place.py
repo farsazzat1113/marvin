@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build release/dist/MarvinFinderRelease.rbxlx (XML place file) from release/src.
+"""Build release/package/MarvinFinderRelease.rbxlx (XML place file) from release/src.
 
 Single source of truth for the mapping is default.project.json, so the XML
 place and the Rojo project can never drift apart. Rojo semantics are applied
@@ -10,9 +10,9 @@ Folder, any other *.luau -> ModuleScript.
 Deterministic output: sorted traversal, sequential referents, no timestamps.
 
 Usage:
-    python3 tools/build_place.py            # write dist/MarvinFinderRelease.rbxlx
+    python3 tools/build_place.py            # write package/MarvinFinderRelease.rbxlx
     python3 tools/build_place.py --verify   # regenerate in memory, byte-compare
-                                            # with the dist file and round-trip
+                                            # with the package file and round-trip
                                             # every embedded source against src/
 """
 import hashlib
@@ -23,7 +23,7 @@ import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # release/
-OUT = os.path.join(ROOT, "dist", "MarvinFinderRelease.rbxlx")
+OUT = os.path.join(ROOT, "package", "MarvinFinderRelease.rbxlx")
 
 INITS = (("init.server.luau", "Script"), ("init.client.luau", "LocalScript"),
          ("init.luau", "ModuleScript"))
@@ -177,7 +177,7 @@ def main():
         with open(OUT, "rb") as fh:
             on_disk = fh.read()
         if on_disk != xml_text.encode("utf-8"):
-            print("FAIL: dist/MarvinFinderRelease.rbxlx differs from release/src;"
+            print("FAIL: package/MarvinFinderRelease.rbxlx differs from release/src;"
                   " rerun tools/build_place.py")
             return 1
         print("distribution artifact verified against release/src")

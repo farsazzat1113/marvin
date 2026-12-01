@@ -7,7 +7,7 @@ just see the panel; consent is off by default for everyone.
 
 ## What you get
 
-`release/dist/MarvinFinderRelease.rbxlx` — a ready-to-open XML place file:
+`release/package/MarvinFinderRelease.rbxlx` — a ready-to-open XML place file:
 
 - bytes: 114,925
 - sha256: `58c6a9370e2b781aab22a287c784f5789614bbba13b5c638c361215e4a0af887`
@@ -33,7 +33,7 @@ just see the panel; consent is off by default for everyone.
 
 ```sh
 cd release
-rojo build -o dist/MarvinFinderRelease.rbxl   # or: rojo serve
+rojo build -o package/MarvinFinderRelease.rbxl   # or: rojo serve
 ```
 
 (Same mapping — `default.project.json` is the single source of truth for

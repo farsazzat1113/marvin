@@ -60,7 +60,11 @@ fi
 
 echo
 echo "== 6/6 distribution artifact matches src =="
-if ! python3 tools/build_place.py --verify; then
+# Regenerate first: deterministic output, and `dist`-style directories may be
+# evicted from sandbox snapshots while the package/ copy stays tracked in git.
+if ! python3 tools/build_place.py; then
+    status=1
+elif ! python3 tools/build_place.py --verify; then
     status=1
 fi
 

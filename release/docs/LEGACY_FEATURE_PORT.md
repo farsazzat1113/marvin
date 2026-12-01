@@ -66,7 +66,7 @@ which already existed, and which were deliberately excluded — with locations.
   compile clean, boundary clean for `core/`+`net/`, **62/62** release tests
   (two new parity regressions), **118/118** unchanged foundation fixture
   tests, distribution artifact verified byte-identical to `src/`.
-- Rebuilt `release/dist/MarvinFinderRelease.rbxlx` (114,925 bytes, sha256
+- Rebuilt `release/package/MarvinFinderRelease.rbxlx` (114,925 bytes, sha256
   `58c6a9370e2b781aab22a287c784f5789614bbba13b5c638c361215e4a0af887`).
 
 ## Known limitations
