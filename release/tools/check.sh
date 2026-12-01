@@ -14,7 +14,7 @@ LUAU_COMPILE="${LUAU_COMPILE:-luau-compile}"
 files=$(find src tests diagnostics -name '*.luau' -not -path '*/reference/*' | sort)
 status=0
 
-echo "== 1/10 analyzer (release) =="
+echo "== 1/11 analyzer (release) =="
 out=$("$LUAU_ANALYZE" $files 2>&1)
 if [ -n "$out" ]; then
     echo "$out"
@@ -25,7 +25,7 @@ else
 fi
 
 echo
-echo "== 2/10 compile (release) =="
+echo "== 2/11 compile (release) =="
 for f in $files; do
     if ! "$LUAU_COMPILE" --null "$f" >/dev/null 2>/tmp/marvin-release-compile.err; then
         echo "compile failure: $f"
@@ -36,7 +36,7 @@ done
 [ "$status" -eq 0 ] && echo "clean"
 
 echo
-echo "== 3/10 boundary rule (release core/net) =="
+echo "== 3/11 boundary rule (release core/net) =="
 # core/ and net/ stay engine-agnostic: no Roblox/executor globals, no wall
 # clock, no scheduler. The checker is the unchanged foundation fixture tool.
 if ! python3 reference/foundation/dev/tools/boundary.py src/Marvin/core/*.luau src/Marvin/net/*.luau; then
@@ -47,7 +47,7 @@ else
 fi
 
 echo
-echo "== 4/10 no-auth audit (release src + diagnostics) =="
+echo "== 4/11 no-auth audit (release src + diagnostics) =="
 # The shipped trees must contain no key system, email/password/license
 # handling, activation flow, external endpoints, or executor primitives.
 if ! python3 tools/audit_noauth.py; then
@@ -56,19 +56,19 @@ if ! python3 tools/audit_noauth.py; then
 fi
 
 echo
-echo "== 5/10 release unit tests =="
+echo "== 5/11 release unit tests =="
 if ! "$LUAU" tests/run.luau; then
     status=1
 fi
 
 echo
-echo "== 6/10 reference foundation regression (unchanged fixture) =="
+echo "== 6/11 reference foundation regression (unchanged fixture) =="
 if ! "$LUAU" reference/foundation/dev/tests/run.luau; then
     status=1
 fi
 
 echo
-echo "== 7/10 original package preserved; updated build matches src =="
+echo "== 7/11 original package preserved; updated build matches src =="
 # package/MarvinFinderRelease.rbxlx is the frozen v1 artifact: verify its
 # recorded hash and never regenerate it. Current sources build to v2.
 ORIGINAL_V1_SHA256="38535a59a7d0863242f31be192262f5b7c8781a4153d88b498692f72f9ce7508"
@@ -86,7 +86,7 @@ elif ! python3 tools/build_place.py --out MarvinFinderRelease-v2.rbxlx --verify;
 fi
 
 echo
-echo "== 8/10 compatibility model artifact matches src =="
+echo "== 8/11 compatibility model artifact matches src =="
 # The insertable .rbxmx model embeds the same unmodified sources; regenerate
 # deterministically, byte-compare, and compile every embedded script.
 if ! python3 tools/build_compat.py; then
@@ -107,7 +107,7 @@ else
 fi
 
 echo
-echo "== 9/10 diagnostics artifact matches diagnostics src =="
+echo "== 9/11 diagnostics artifact matches diagnostics src =="
 # The opt-in runtime diagnostics overlay: rebuild deterministically,
 # byte-compare, and compile every embedded script.
 if ! python3 tools/build_diagnostics.py; then
@@ -128,13 +128,36 @@ else
 fi
 
 echo
-echo "== 10/10 runtime layout verification (packaged trees) =="
+echo "== 10/11 runtime layout verification (packaged trees) =="
 # Verify the ACTUAL packaged instance trees: require graph (instance paths +
 # CLI fallbacks + entry requires), RemoteEvent lifecycle, startup gates and
 # cleanup, and owner/config/permission defaults.
 if ! python3 tools/verify_runtime_layout.py package/MarvinFinderRelease-v2.rbxlx \
         package/MarvinFinderCompat.rbxmx package/MarvinDiagnostics.rbxmx; then
     status=1
+fi
+
+echo
+echo "== 11/11 standalone bundle: build, compile, audit, equivalence =="
+# Build the single-file client bundle from release/src, compile it, scan the
+# built file with the no-auth audit, and prove the bundled modules behave
+# identically to the source modules under the plain Luau CLI.
+if ! python3 tools/build_bundle.py; then
+    status=1
+else
+    if ! "$LUAU_COMPILE" --null package/MarvinFinder.lua >/dev/null 2>/tmp/marvin-bundle-compile.err; then
+        echo "bundle compile FAILED"
+        cat /tmp/marvin-bundle-compile.err
+        status=1
+    else
+        echo "bundle compile clean"
+    fi
+    if ! python3 tools/audit_noauth.py package/MarvinFinder.lua; then
+        status=1
+    fi
+    if ! "$LUAU" tests/run_bundle.luau; then
+        status=1
+    fi
 fi
 
 echo

@@ -52,11 +52,25 @@ or referenced by the release.
 
 ```sh
 cd release
-PATH=../.tools:$PATH bash tools/check.sh   # 9 stages: analyze, compile,
+PATH=../.tools:$PATH bash tools/check.sh   # 11 stages: analyze, compile,
                                            # boundary, no-auth audit,
                                            # 118 unit + 118 regression tests,
-                                           # 3 artifact verifications
+                                           # artifact + layout verification,
+                                           # standalone bundle checks
 ```
+
+## Standalone script
+
+`release/package/MarvinFinder.lua` is the same first-party client as a single
+self-contained Lua file (no dependencies, no HTTP, no key system):
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/farsazzat1113/marvin/arena/f7db326c-marvin/release/package/MarvinFinder.lua"))()
+```
+
+Standalone it shows owner-tagged eggs locally; the feed and Smart Join
+teleports require the place's own MARVIN server install. Provenance, limits
+and verification: [`release/docs/STANDALONE_BUNDLE.md`](release/docs/STANDALONE_BUNDLE.md).
 
 No runtime claims are made without a live Roblox server; see the reports
 above for exactly what has and has not been executed.

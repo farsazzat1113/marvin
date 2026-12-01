@@ -45,6 +45,17 @@ def strip_comments(text):
     return LINE_COMMENT.sub("", text)
 
 
+def scan_file(path, findings):
+    with open(path, "r", encoding="utf-8") as fh:
+        stripped = strip_comments(fh.read())
+    for lineno, line in enumerate(stripped.split("\n"), start=1):
+        for label, pattern in PATTERNS:
+            if pattern.search(line):
+                findings.append("%s:%d: %s: %s"
+                                % (os.path.relpath(path, ROOT), lineno,
+                                   label, line.strip()[:120]))
+
+
 def main():
     findings = []
     for tree in TREES:
@@ -52,15 +63,10 @@ def main():
             for name in sorted(files):
                 if not name.endswith(".luau"):
                     continue
-                path = os.path.join(dirpath, name)
-                with open(path, "r", encoding="utf-8") as fh:
-                    stripped = strip_comments(fh.read())
-                for lineno, line in enumerate(stripped.split("\n"), start=1):
-                    for label, pattern in PATTERNS:
-                        if pattern.search(line):
-                            findings.append("%s:%d: %s: %s"
-                                            % (os.path.relpath(path, ROOT), lineno,
-                                               label, line.strip()[:120]))
+                scan_file(os.path.join(dirpath, name), findings)
+    # Extra explicit paths (e.g. the built bundle) regardless of extension.
+    for extra in sys.argv[1:]:
+        scan_file(extra, findings)
     for finding in findings:
         print(finding)
     if findings:

@@ -31,6 +31,9 @@ release/
     client/init.client.luau   client lifecycle (local-only by default)
   tests/                  CLI test suite (framework + specs + runner)
   tools/check.sh          analyzer + compile + boundary + both test suites
+  package/MarvinFinder.lua  standalone single-file client bundle (see
+                          docs/STANDALONE_BUNDLE.md); built and verified by
+                          check.sh stage 11
   reference/foundation/   unchanged pinned development fixture + notice;
                           historical code, not runtime
 ```
