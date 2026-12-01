@@ -12,7 +12,7 @@
 |---|---|
 | Obfuscator | **Codium** — `-- This file was obfuscated by Codium [ discord.gg/getcodium ]` |
 | Protection type | Control-flow-flattened VM + custom instruction interpreter + encrypted constant/bytecode blob + environment anti-tamper |
-| Watermark | `getgenv().__zo = af9188050655275dde58fc63c24e6c16-mx3z646t-5a8434bc…` (see [`license_key.txt`](license_key.txt)) |
+| Watermark | a Codium-issued build key is written to `getgenv().__zo` — **value redacted** (80 hex chars + dashes; `sha256 = 674be57c…`, see report note) |
 | Encrypted payload | **245,568 bytes**, extracted → [`payload.enc.bin`](payload.enc.bin) |
 | Recoverable source? | **Not statically.** The payload is decrypted inside the executing VM and interpreted instruction-by-instruction; it never passes through `loadstring`. |
 | Recommended path to a true deobf | Finish it inside a real executor with [`tools/string_pool_dumper.lua`](tools/string_pool_dumper.lua) (constant pool), or continue the VM devirtualisation with [`loader.pretty.luau`](loader.pretty.luau). |
@@ -83,9 +83,12 @@ At runtime the VM materialises the unpacked payload as a Luau **`buffer`** of 24
 (`buffer.len`, byte-addressed), which is what `lU`/`Bz` read from — that is also the object dumped
 into `payload.enc.bin`.
 
-`lU` is the value deserialiser (`tag 99` = string: read length, copy bytes; `180`/`195` = other
-value kinds; `tag 239` = varint). Strings are read **one constant at a time**, through the block
-cipher, which is why nothing decrypts out of order and why static dumping does not work.
+`lU` is the value deserialiser (`tag 99` = string: read length at the cursor, then `Bz`), and
+`Bz` is a **plain byte copy** (`buffer.writeu8` loop → `buffer.tostring`) — so string constants in
+the *decoded* stream are cleartext; the cipher is applied to the container as a whole, not per
+string. *(Correction: an earlier revision of this report said strings were decrypted one constant
+at a time; the `Bz` listing `Bz=function(v,D,I,Z,f) f,Z=hq(I),W; while Z<I do LZ(f,Z,Q(v,D+Z)) Z+=i
+end; return yE(f) end` proves otherwise.)*
 
 ---
 
@@ -127,7 +130,7 @@ be observed statically. This is the wall that ends a black-box deobfuscation of 
 | [`loader.original.luau`](loader.original.luau) | the uploaded file, untouched (reference/round-trip input) |
 | [`loader.pretty.luau`](loader.pretty.luau) | the same code with statement-level line splitting — 454 KB/1 line → 7,107 lines, real line numbers in traces |
 | [`payload.enc.bin`](payload.enc.bin) | the embedded payload after gsub-chain + base-85 unpack — 245,568 bytes, still encrypted |
-| [`license_key.txt`](license_key.txt) | `getgenv().__zo` watermark/licence key burned into the build |
+| ~~`license_key.txt`~~ | removed on request — the watermark key is *not* published; only its SHA-256 fingerprint is recorded (see §10) |
 | [`runtime_trace.txt`](runtime_trace.txt) | every external call the VM makes before the integrity gate, de-duplicated |
 | [`tools/prettify.py`](tools/prettify.py) | splitter used to produce the pretty file |
 | [`tools/harness.luau`](tools/harness.luau) + [`tools/runner.luau`](tools/runner.luau) | the fake-Roblox sandbox + payload dumper that produced `payload.enc.bin` |
@@ -214,3 +217,20 @@ luau /tmp/run.luau        # reproduces the integrity-gate crash in §4
   (route B, days).
 * Nothing in the recovered prefix makes network calls, touches files, or reads credentials; the
   part that does anything is the encrypted payload, which has not been executed.
+
+---
+
+## 10. Key material policy (redaction)
+
+The Codium build writes a 106-character build/licence key (32-hex group, 8-char group,
+64-hex group, dash separated) to `getgenv().__zo`. That value is **not reproduced here**:
+`license_key.txt` was removed in the follow-up commit, and only a fingerprint is published so a
+build can still be identified without exposing the credential:
+
+```
+sha256(getgenv().__zo value) = 674be57c622301bfe37da14a261b5be9184761d9b44d0eacbd8e9ee5c8c8831c
+```
+
+The literal is still present in `loader.original.luau` / `loader.pretty.luau` because those are the
+original artefacts under analysis and are preserved unmodified — neither file should be published
+as-is. The key is not required by anything in this analysis, and no attempt was made to use it.
