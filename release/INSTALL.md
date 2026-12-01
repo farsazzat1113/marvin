@@ -29,7 +29,23 @@ just see the panel; consent is off by default for everyone.
    - `StarterPlayer/StarterPlayerScripts/MarvinClient` (LocalScript)
 3. **File → Publish to Roblox As…** → pick your experience slot.
 
-**Option B — from source with Rojo**
+**Option B — insertable model into your existing place**
+
+`release/package/MarvinFinderCompat.rbxmx` — the same 29 byte-identical
+scripts as an insertable model (bytes: 156,892; sha256
+`b29eff79bf3168a94492486219b1a19a85ea93c95dee7bd1646a80dc15167c87`).
+Use this when you already have a place file:
+
+1. Explorer → right-click **Workspace** → **Insert from File** → select
+   `MarvinFinderCompat.rbxmx`; a `MarvinFinder` Folder appears.
+2. Drag `MarvinFinder/ReplicatedStorage/Marvin` into **ReplicatedStorage**,
+   `MarvinFinder/ServerScriptService/MarvinServer` into
+   **ServerScriptService**, and
+   `MarvinFinder/StarterPlayerScripts/MarvinClient` into
+   **StarterPlayer/StarterPlayerScripts**; delete the empty Folder.
+3. **File → Publish to Roblox**.
+
+**Option C — from source with Rojo**
 
 ```sh
 cd release
