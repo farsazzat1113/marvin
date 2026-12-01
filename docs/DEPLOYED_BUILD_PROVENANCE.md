@@ -157,5 +157,42 @@ script.
 * The Worker could not be probed from this environment: DNS resolves
   (`unknown-keys.unknownsystem.workers.dev` → Cloudflare), but TLS from this sandbox is blocked by
   egress policy, so "is the endpoint healthy right now?" remains **unknown** — test it from the
-  executor (see `docs/FINAL_REPORT.md` §6, step 7).
+  executor with the probe in §4.
 * The two GitHub repositories are third-party to this checkout; they were read, not imported.
+
+## 8. Patched build (P0-8 delivered)
+
+`dist/UNKNOWN_FINDER_patched.lua` — a drop-in replacement for the stub in the screenshot, produced
+entirely in-sandbox:
+
+```
+stub 12,994,209 B  --unpack-->  payload 3,248,207 B  --patch-->  3,263,019 B  --repack-->  13,053,457 B
+```
+
+| Stage | Tool | Check |
+|---|---|---|
+| unpack | `dev/tools/unpack_stub.py` | decodes to `81262071…` (matches the live stub byte for byte) |
+| patch | `dev/tools/patch_deployed.py` | old block removed (5/5 unique markers gone), header preserved, one gate block, `luau-compile --null` **OK** |
+| repack | same | round-trips: the new stub decodes to sha256 `a23ab798…`, identical to the patched payload |
+
+What the patched gate does differently:
+
+| Situation | Before | After |
+|---|---|---|
+| Worker unreachable / 5xx / timeout | key window forever, `startUnknown()` never runs | retries 2s → 4s → 8s (max 16s, honours `Retry-After`); after 3 failures **starts the script** in grace mode with a permanent red banner and does **not** save the key |
+| Executor has no `request`-class function | "Executor does not support HTTP requests." — dead end | same retry path, grace mode |
+| 200 without `{ok:true}` | treated as failure and blocked silently | treated as transient, retried |
+| Transient failure during a working session | stop after one bad check | ignored; the next verdict decides |
+| 403 / 401 / 400 | stays as before (block, then stop) | unchanged — this is the rule that enforces "already used by another account" |
+| Saved key at launch | one silent attempt, dead window on failure | auto-retried with backoff, then grace |
+| Key persisted to `UNKNOWN_saved_key.txt` | on every accepted check | only after a verified `200`, never in grace |
+| Diagnostics | none | `getgenv().__UNKNOWN_GATE` snapshot (state, message, transient count, next check) |
+
+The gate block is 88 lines lighter than the original in *logic* terms but the file grows by ~14 KB
+because the policy module is inlined verbatim — one implementation, no drift between the tested
+rules and the shipped rules.
+
+Not changed by this patch (still roadmap work): the write-then-load delivery (P0-9), the forced
+auto-execute, the hard-coded teleport place id, the missing game allowlist, and the mojibake
+strings. The patcher only touches the last `do … end` block and refuses to run if that block no
+longer contains the key API.

@@ -217,7 +217,12 @@ decodes and executes a **3,248,207-byte** payload — a later generation than th
 audited here, with a Cloudflare-Worker key gate, forced auto-execute, no game allowlist and ~1.9 MB
 of embedded PNG artwork. Full evidence, hashes, diff summary, risk register and the decode tool are
 in `docs/DEPLOYED_BUILD_PROVENANCE.md` and `dev/tools/unpack_stub.py`; two P0 tasks (P0-8, P0-9)
-were added to `docs/ROADMAP.md` as a result. The shared lineage (same settings files, `D.make`,
+were added to `docs/ROADMAP.md` as a result.
+
+**P0-8 is now implemented**: `dev/src/marvin/product/keygate.luau` (fail-open policy, 19 tests),
+`dev/deploy/keygate.fragment.lua` (drop-in gate UI), `dev/tools/patch_deployed.py`
+(unpack → patch → repack with compile + round-trip verification) and the resulting
+`dist/UNKNOWN_FINDER_patched.lua`. Test suite: **137 assertions**, analyzer clean. The shared lineage (same settings files, `D.make`,
 `networkBusy`, `publicPrioritySeen`, `NYX-Finder-Config`) means the rest of this report still
 applies to it, minus the dead-code and Linkvertise findings, which the newer build had already
 dropped.

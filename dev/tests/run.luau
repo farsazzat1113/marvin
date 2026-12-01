@@ -21,6 +21,7 @@ local suites = {
     { name = "log", file = "./log.spec" },
     { name = "http", file = "./http.spec" },
     { name = "keys", file = "./keys.spec" },
+    { name = "keygate", file = "./keygate.spec" },
 }
 
 print("MARVIN dev test suite")

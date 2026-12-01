@@ -14,7 +14,10 @@ LUAU="${LUAU:-luau}"
 LUAU_ANALYZE="${LUAU_ANALYZE:-luau-analyze}"
 LUAU_COMPILE="${LUAU_COMPILE:-luau-compile}"
 
-files=$(find dev -name '*.luau' -not -path '*/node_modules/*' | sort)
+files=$(find dev -name '*.luau' | sort)
+# deploy fragments run inside the payload with modules inlined, so they are
+# syntax-checked only (their globals are the executor's, not ours)
+fragments=$(find dev/deploy -name '*.lua' 2>/dev/null | sort)
 status=0
 
 echo "== 1/4 analyzer =="
@@ -29,7 +32,7 @@ fi
 
 echo
 echo "== 2/4 compile =="
-for f in $files; do
+for f in $files $fragments; do
     if ! "$LUAU_COMPILE" --null "$f" >/dev/null 2>/tmp/luau-compile.err; then
         echo "compile failure: $f"
         cat /tmp/luau-compile.err

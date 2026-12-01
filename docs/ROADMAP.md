@@ -93,8 +93,14 @@ is enforced by `dev/tools/check.sh` (grep for `game`, `workspace`, `game:GetServ
 | P0-6 | **Versioned settings with read-back verification.** `schemaVersion: 2`; clamps + warnings; migrate v1 (string booleans) in one step; verify after write. | `UNKNOWN.lua` 1397-1523; `core/config.luau` (done) | — | `config.spec` (16 tests, done) |
 | P0-7 | **Key gate honest-by-default:** keep the funnel, stop describing it as security; store `{version,key,issuedAt,expiresAt}` instead of a bare timestamp. | `UNKNOWN.lua` 4033-4056, 4325-4340; `net/keys.luau` (done) | — | `keys.spec` (13 tests, done) |
 
-| P0-8 | **Key gate must fail *open*, not closed.** Today an unreachable Worker means the script never starts at all (`docs/DEPLOYED_BUILD_PROVENANCE.md` §4). Split the gate into "verify" and "run": a transport failure enters a read-only mode with a visible banner; only an explicit `403` blocks. | `product/keygate.luau` (new), `UNKNOWN.lua` 2985-3072 (deployed build) | P0-7, P1-1 | fake-transport tests: 200 / 403 / 500 / timeout → run, block, read-only, read-only |
+| P0-8 ✅ | **Key gate must fail *open*, not closed.** Today an unreachable Worker means the script never starts at all (`docs/DEPLOYED_BUILD_PROVENANCE.md` §4). Split the gate into "verify" and "run": a transport failure enters a read-only mode with a visible banner; only an explicit `403` blocks. | `product/keygate.luau` (new), `UNKNOWN.lua` 2985-3072 (deployed build) | P0-7, P1-1 | fake-transport tests: 200 / 403 / 500 / timeout → run, block, read-only, read-only |
 | P0-9 | **Remove write-then-load delivery.** The 13 MB stub writes 3.2 MB to disk and `loadstring`s it, and auto-execute re-reads that file instead of the pinned source: any other script can swap the payload. Load the pinned build directly, keep the on-disk copy only as an opt-in offline cache, and never execute it without a hash check. | stub (packaging), `UNKNOWN.lua` 5, 21 | P0-1 | digest check in the bundle tool; manual: tampered cache file must be rejected |
+
+**P0-8 is implemented** in this branch: `dev/src/marvin/product/keygate.luau` (policy, 19 tests),
+`dev/deploy/keygate.fragment.lua` (drop-in block with UI) and `dev/tools/patch_deployed.py`
+(unpack → patch → repack, with compile and round-trip verification). The patched build is
+`dist/UNKNOWN_FINDER_patched.lua`; see `docs/DEPLOYED_BUILD_PROVENANCE.md` §8. Still open: a real
+executor run (checklist step 7) and P0-9, which the patcher does not yet change.
 
 Discovered on 2026-12-01 while resolving what the executor actually loads — see
 `docs/DEPLOYED_BUILD_PROVENANCE.md`. They outrank every other P0 item because they decide whether

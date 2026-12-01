@@ -23,6 +23,9 @@ dev/src/marvin/
   core/config.luau       schema-v2 settings: validate/migrate/load/encode/store/diff (autoExecute defaults OFF)
   net/http.luau          deny-by-default HTTPS client: host allowlist, body cap, retry 429/5xx, no blocking, no telemetry
   net/keys.luau          key-gate logic: normalise/parse/isValid/versioned records/revalidation (no I/O)
+  product/keygate.luau   fail-open gate policy: allow/block/transient, backoff, grace mode (pure)
+dev/deploy/
+  keygate.fragment.lua   drop-in replacement for the deployed build's gate block (inlines keygate.luau)
 dev/tests/
   framework.luau         ~100-line describe/it/eq/... harness with a summary()
   *.spec.luau            one spec per module, each returns `function()` that registers its cases
@@ -30,6 +33,8 @@ dev/tests/
 dev/tools/
   check.sh               analyzer + compile + boundary rule + tests (one command)
   boundary.py            proves core/ and net/ contain no engine or executor symbols
+  unpack_stub.py         decodes a self-writing stub into the script it loads (no execution)
+  patch_deployed.py      unpack -> patch the gate -> repack a drop-in stub, with verification
 ```
 
 ## Running
@@ -42,7 +47,7 @@ dev/tools/check.sh
 luau dev/tests/run.luau
 ```
 
-Current state: **24 files, 118 assertions, 0 failures, analyzer clean.**
+Current state: **27 files, 137 assertions, 0 failures, analyzer clean.**
 
 ## Conventions (please keep them)
 
