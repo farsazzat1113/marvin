@@ -1,0 +1,4 @@
+/tmp/dump2.lua:24: attempt to index nil with 'new'
+stacktrace:
+/tmp/dump2.lua:24
+game=	nil

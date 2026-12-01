@@ -1,0 +1,9 @@
+/tmp/probe.lua:29: attempt to call a buffer value
+stacktrace:
+/tmp/probe.lua:29
+LOADSTRING_CALL	1	string	Luraph
+LEN	935249
+HEAD	return setmetatable({[6]=buffer.writei16,[101]=string.byte,bl=function(q,U,w,u,W,I,p)if W<=201 then return 49,1+u,w,I,U;elseif W<=202 then local W=1+w;local J,x,x=q[54](p,W),1+W,w+2;W=q[54](p,x);return W<128 and 171 or 210,J,x,W,U;else local q,W=p+128*(U-128),I+2;return 60,u,w,I,q;end;end,Sl=function(q,U,w,u,W,I,p,J,x)if p<=208 then local V=q[54](x,3+W);local Z,Y,r,t,M=16384*(w-128),2097152*(J-128),128*(U-128),V%128,V%128;local J=(V-M)*2097152;V=Z+(r+t)+J+Y;return 49,4+W,V,U;elseif p<=209 then l
+REAL_LOAD_OK	true	function: 0x00005650df579e90	nil
+REAL_FN_TYPE	function
+DUMMY_STAGE2_CALLED
