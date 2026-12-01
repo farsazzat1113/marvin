@@ -3,7 +3,9 @@
 -- renders Finder/ClientSession values and calls their methods. Consent is
 -- independent per capability, off by default, never persisted, and every row
 -- labels its provenance and age. Teleports are always "issued, not arrived".
+local parse = require(if script then script.Parent.Parent.core.parse else "../core/parse")
 local FinderPanel = {}
+
 FinderPanel.__index = FinderPanel
 
 local RARITY_ORDER = { 0, 6, 7, 8, 9, 10 }
@@ -32,14 +34,11 @@ local STATUS_TEXT = {
     share_failed = "Publish failed; it will retry or expire.",
 }
 
+-- Display formatting comes from core.parse (single source of truth, with the
+-- decoded script's trailing-zero trim). Values may be unknown, never invented.
 local function formatRate(rate: any): string
     if type(rate) ~= "number" then return "unknown" end
-    if rate >= 1e9 then return string.format("%.2fB/s", rate / 1e9) end
-    if rate >= 1e6 then return string.format("%.2fM/s", rate / 1e6) end
-    return string.format("%.0f/s", rate)
-end
-local function formatThreshold(value: number): string
-    return string.format("%gB", value / 1e9)
+    return parse.formatCompact(rate) .. "/s"
 end
 local function provenanceTag(p: any): string
     if p == "display" then return "displayed" end
@@ -100,8 +99,21 @@ function FinderPanel.new(player: any, finder: any, session: any)
     layout.FillDirection = Enum.FillDirection.Vertical
     layout.Parent = frame
 
-    local title = label(frame, "MARVIN - first-party egg finder", 15)
-    title.Size = UDim2.new(1, 0, 0, 20)
+    local titleBar = Instance.new("Frame")
+    titleBar.BackgroundTransparency = 1
+    titleBar.Size = UDim2.new(1, 0, 0, 20)
+    titleBar.Parent = frame
+    local titleLayout = Instance.new("UIListLayout")
+    titleLayout.FillDirection = Enum.FillDirection.Horizontal
+    titleLayout.Parent = titleBar
+    local title = label(titleBar, "MARVIN - first-party egg finder", 15)
+    title.Size = UDim2.new(1, -30, 1, 0)
+    local closeButton = button(titleBar, "X")
+    closeButton.Size = UDim2.new(0, 26, 1, 0)
+    closeButton.BackgroundColor3 = Color3.fromRGB(96, 40, 46)
+    closeButton.MouseButton1Click:Connect(function()
+        frame.Visible = false -- reopen with the F hotkey
+    end)
     self.status = label(frame, "", 12)
     self.status.Size = UDim2.new(1, 0, 0, 30)
     self.quality = label(frame, "", 11)
@@ -241,8 +253,10 @@ function FinderPanel:renderStatus()
     self.flash = nil
     self.status.Text = text
     local view = self.finder:view()
-    self.quality.Text = string.format("rows %d | coverage %.1f%% (%s) | scope %s",
-        view.summary.count, view.quality.coverage, view.quality.grade, view.scope)
+    -- Trend comes from the local scan history ring (rising/falling/flat).
+    local trendArrow = ({ rising = "↑", falling = "↓" })[view.trend] or "→"
+    self.quality.Text = string.format("rows %d | coverage %.1f%% (%s) | trend %s | scope %s",
+        view.summary.count, view.quality.coverage, view.quality.grade, trendArrow, view.scope)
     local readOn = self.finder.readConsent
     local shareOn = self.finder.shareConsent
     self.readButton.Text = "View public feed: " .. (readOn and "ON" or "OFF")
@@ -257,8 +271,8 @@ function FinderPanel:render()
     if not self.gui.Parent then return end
     local finder = self.finder
     self:renderStatus()
-    self.serverMinBox.Text = formatThreshold(finder.preferences.serversMinValue)
-    self.smartMinBox.Text = formatThreshold(finder.preferences.autoJoinMinValue)
+    self.serverMinBox.Text = parse.formatCompact(finder.preferences.serversMinValue)
+    self.smartMinBox.Text = parse.formatCompact(finder.preferences.autoJoinMinValue)
     for _, child in ipairs(self.list:GetChildren()) do
         if not child:IsA("UIListLayout") then child:Destroy() end
     end
@@ -279,8 +293,9 @@ function FinderPanel:render()
         text.Position = UDim2.new(0, 6, 0, 0)
         local age = entry.ageSeconds and string.format("%ds ago", math.floor(entry.ageSeconds)) or "age unknown"
         local mut = entry.mutation and (" | " .. entry.mutation) or ""
-        text.Text = string.format("%s - %s (%s, %s)%s", entry.name, formatRate(entry.rate),
-            provenanceTag(entry.provenance), age, mut)
+        local rarity = entry.rarityTier and RARITY_NAMES[entry.rarityTier]
+        text.Text = string.format("%s - %s (%s, %s)%s%s", entry.name, formatRate(entry.rate),
+            provenanceTag(entry.provenance), age, mut, rarity and (" | " .. rarity) or "")
         if entry.source == "shared" and entry.target and finder.readConsent then
             local join = button(line, "Join")
             join.Size = UDim2.new(0, 56, 0, 28)
@@ -296,6 +311,18 @@ function FinderPanel:render()
         empty.Size = UDim2.new(1, -8, 0, 24)
     end
     self:_maybeSmartJoin()
+end
+
+-- Legacy parity (UNKNOWN.lua:2894): F toggles the panel; ignored while a
+-- text box has focus; disconnected when the GUI is destroyed.
+function FinderPanel:bindHotkey(userInputService: any, keyCode: any)
+    local connection = userInputService.InputBegan:Connect(function(input, processed)
+        if processed or userInputService:GetFocusedTextBox() then return end
+        if input.KeyCode == keyCode then
+            self.frame.Visible = not self.frame.Visible
+        end
+    end)
+    self.gui.Destroying:Connect(function() connection:Disconnect() end)
 end
 
 return FinderPanel

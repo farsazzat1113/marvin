@@ -105,8 +105,9 @@ Latest result (this checkout): **ALL CHECKS PASSED** —
 1. analyzer clean (31 files), 2. compile clean,
 3. boundary rule clean for `core/`+`net/` (no engine globals, wall clock or
    scheduler in the pure layer),
-4. release suite **60 passed, 0 failed**,
-5. unchanged reference foundation fixture **118 passed, 0 failed**.
+4. release suite **62 passed, 0 failed**,
+5. unchanged reference foundation fixture **118 passed, 0 failed**,
+6. distribution artifact verified byte-identical to `src/`.
 
 The pinned foundation's own `dev/tools/check.sh` was also run independently
 against the pristine fixture and passes all four of its stages.

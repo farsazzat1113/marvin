@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
+local UserInputService = game:GetService("UserInputService")
 
 local Marvin = ReplicatedStorage:WaitForChild("Marvin", 10)
 if not Marvin then return end
@@ -38,6 +39,7 @@ if remote then
 end
 
 local panel = FinderPanel.new(player, finder, session)
+panel:bindHotkey(UserInputService, Enum.KeyCode.F) -- toggle visibility; panel starts visible
 
 local alive = true
 task.spawn(function()

@@ -61,6 +61,18 @@ return function()
             t.eq(Selection.choose(localRows, shared, 1e9, 11).action, "stay")
             t.eq(Selection.choose({}, shared, 1e9, 0/0).reason, "invalid_inputs")
         end)
+        t.it("ignores local scans older than ten seconds for join decisions", function()
+            -- Legacy parity (UNKNOWN.lua:3878): entries were exposed only while
+            -- os.clock()-lastScan < 10. A stale local egg must not block a join.
+            local shared = { {key="r", rate=4e9, seenAt=44, target="f1:1"} }
+            local freshLocal = { {key="l", rate=6e9, seenAt=41} } -- age 3: counts
+            t.eq(Selection.choose(freshLocal, shared, 1e9, 44).action, "stay")
+            local staleLocal = { {key="l", rate=6e9, seenAt=33} } -- age 11: ignored
+            t.eq(Selection.choose(staleLocal, shared, 1e9, 44).action, "join")
+            -- Shared listings still keep the longer 45s window.
+            shared[1].seenAt = 44 - 40
+            t.eq(Selection.choose({}, shared, 1e9, 44).action, "join")
+        end)
         t.it("searches and filters without hiding unknowns", function()
             setup(); finder:refresh(); finder:setQuery("unknown")
             t.eq(#finder:view().rows, 1); t.isNil(finder:view().rows[1].entry.rate)

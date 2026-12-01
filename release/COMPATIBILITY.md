@@ -125,9 +125,10 @@ the owner of an experience into their own experience**:
 ## 6. Verification status at time of writing
 
 - `release/tools/check.sh`: analyzer clean (31 files), compile clean,
-  boundary clean for `core/`+`net/`, **60/60 release tests**,
-  **118/118** unchanged reference-foundation fixture tests — ALL CHECKS
-  PASSED (rerun on 2026-11-30 alongside this assessment).
+  boundary clean for `core/`+`net/`, **62/62 release tests**,
+  **118/118** unchanged reference-foundation fixture tests, distribution
+  artifact verified — ALL CHECKS PASSED (rerun on 2026-11-30 alongside this
+  assessment; counts updated after the legacy-parity port).
 - The 46 pre-mission workspace files remain hash-identical to the recorded
   baseline; the `Marvin` (primary) branch remains at
   `ae38e72a410cc158b0e35bed5cfa99217872ed38`.

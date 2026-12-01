@@ -141,6 +141,7 @@ end
 
 --- Compact display: 1500000000 -> "1.5B", 999 -> "999", 0 -> "0".
 --- Values below 1000 are printed as integers; above, at most 2 decimals.
+--- (Trailing-zero trim mirrors the decoded script's display, UNKNOWN.lua:3083.)
 function parse.formatCompact(value: any): string
     local n = util.tonumberSafe(value)
     if n == nil then
@@ -162,33 +163,6 @@ function parse.formatCompact(value: any): string
         end
     end
     return sign .. trimZeros(string.format("%.2f", n))
-end
-
---- Currency display: 1500000000 -> "$1.5B"; 12 -> "$12"; 1234 -> "$1.23K".
-function parse.formatMoney(value: any): string
-    return "$" .. parse.formatCompact(value)
-end
-
---- Percentage display with a maximum of 2 decimals: 0.1234 -> "12.34%".
-function parse.formatPercent(ratio: any): string
-    local n = util.tonumberSafe(ratio)
-    if n == nil then
-        return "0%"
-    end
-    return trimZeros(string.format("%.2f", n * 100)) .. "%"
-end
-
---- Signed delta display used by the ticker: 1.5e9 -> "+1.5B", -2e6 -> "-2M".
-function parse.formatDelta(delta: any): string
-    local n = util.tonumberSafe(delta)
-    if n == nil or n == 0 then
-        return "0"
-    end
-    local text = parse.formatCompact(n)
-    if n > 0 then
-        return "+" .. text
-    end
-    return text
 end
 
 return parse

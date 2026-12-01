@@ -9,8 +9,8 @@ just see the panel; consent is off by default for everyone.
 
 `release/dist/MarvinFinderRelease.rbxlx` — a ready-to-open XML place file:
 
-- bytes: 113,357
-- sha256: `7fc9451007501f39ce2ec83a246e23809c174c6d0b3e0b2e61149e2d343e5579`
+- bytes: 114,925
+- sha256: `58c6a9370e2b781aab22a287c784f5789614bbba13b5c638c361215e4a0af887`
 - generated deterministically by `release/tools/build_place.py` from
   `release/src` + `release/default.project.json`; verified to embed all 24
   scripts byte-identically (22 ModuleScripts, 1 server Script, 1 client
@@ -68,6 +68,11 @@ eggInstance:SetAttribute("MarvinRarity", 8)               -- integer 1..10
 Player consent is separate and always required in-game; owner switches only
 *permit* capabilities, never force them on players.
 
+## Controls
+
+- **F** toggles the panel (ignored while typing in a text box); **X** closes it.
+- Read-feed and share consents are independent switches, both off by default.
+
 ## Honest behavior notes
 
 - Teleports are reported as **"issued, not arrived"** — Roblox may deliver a
@@ -83,5 +88,5 @@ Player consent is separate and always required in-game; owner switches only
 ## Checks
 
 `release/tools/check.sh`: analyzer clean (31 files), compile clean, boundary
-clean (pure `core/`+`net/`), 60/60 release tests, 118/118 reference fixture
+clean (pure `core/`+`net/`), 62/62 release tests, 118/118 reference fixture
 tests, and distribution-artifact verification.

@@ -5,13 +5,18 @@ local util = require(if script then script.Parent.Parent.core.util else "../core
 local scoring = require(if script then script.Parent.Parent.core.scoring else "../core/scoring")
 local Selection = {}
 Selection.MAX_AGE = 45
+-- Legacy parity (UNKNOWN.lua:3878): the decoded script exposed entries only
+-- while `os.clock() - lastScan < 10`. A stale local scan must not suppress a
+-- join, so the local baseline uses a 10s window; shared listings keep the
+-- longer MemoryStore TTL window.
+Selection.LOCAL_MAX_AGE = 10
 
-local function live(entry, now)
+local function live(entry, now, maxAge)
     if type(entry) ~= "table" or entry.unresolved then return false end
     local rate, seenAt = util.tonumberSafe(entry.rate), util.tonumberSafe(entry.seenAt)
     if not rate or rate <= 0 or not seenAt then return false end
     local age = now - seenAt
-    return age >= -2 and age <= Selection.MAX_AGE
+    return age >= -2 and age <= (maxAge or Selection.MAX_AGE)
 end
 
 function Selection.choose(localEntries: { any }, sharedEntries: { any }, threshold: number, now: number): any
@@ -20,7 +25,7 @@ function Selection.choose(localEntries: { any }, sharedEntries: { any }, thresho
     end
     local localMax = 0
     for _, entry in ipairs(localEntries or {}) do
-        if live(entry, now) then localMax = math.max(localMax, entry.rate) end
+        if live(entry, now, Selection.LOCAL_MAX_AGE) then localMax = math.max(localMax, entry.rate) end
     end
     local candidates = {}
     for _, entry in ipairs(sharedEntries or {}) do

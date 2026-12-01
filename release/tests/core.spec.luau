@@ -43,6 +43,14 @@ return function()
             t.eq(r[1].entry.key, "known"); t.eq(r[2].entry.key, "unknown")
             t.eq(scoring.score({rate = 100}, {maxRate = 100}).breakdown.latency, 0.5)
         end)
+        t.it("breaks score and rate ties by key, not arrival order", function()
+            -- Legacy parity: deterministic value-then-key ordering across scans.
+            local a = { key = "zeta", rate = 2e9, seenAt = 10 }
+            local b = { key = "alpha", rate = 2e9, seenAt = 10 }
+            local r1 = scoring.rank({ a, b }); local r2 = scoring.rank({ b, a })
+            t.eq(r1[1].entry.key, "alpha"); t.eq(r2[1].entry.key, "alpha")
+            t.eq(r1[1].entry.key, r2[1].entry.key); t.eq(r1[2].entry.key, r2[2].entry.key)
+        end)
         t.it("uses displayed value before an explicitly supplied estimate", function()
             local r = Scanner.scan({ { id = "a", name = "Aurora", displayedRate = "$2B/s", baseRate = 3,
                 mutationMultiplier = 2, rarityTier = 10 },

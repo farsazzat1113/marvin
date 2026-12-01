@@ -182,6 +182,13 @@ function scoring.rank(entries: { any }, context: any?): { any }
         if ra ~= rb then
             return ra > rb
         end
+        -- Deterministic across scans: the decoded script sorted by value with
+        -- a key tiebreak (UNKNOWN.lua:3342), not by unstable arrival order.
+        local ka = tostring(a.entry.key or a.entry.name or "")
+        local kb = tostring(b.entry.key or b.entry.name or "")
+        if ka ~= kb then
+            return ka < kb
+        end
         return a.index < b.index
     end)
     return scored
