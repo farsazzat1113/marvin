@@ -169,6 +169,8 @@ Manual QA checklist for the first executor run of any P0 build:
 4. Block the report endpoint → UI shows "reports unavailable", scan keeps running, no freeze.
 5. Verify key, then wait past expiry → gate re-checks and closes with a message (P1-4).
 6. Teleport with auto-join on → one teleport, no duplicate cards, no second panel instance.
+7. With the key endpoint unreachable, the script must still start in read-only mode (P0-8) instead
+   of stopping at the key window.
 
 ---
 
@@ -206,6 +208,19 @@ Immediate next three steps if work continues:
    sites — the rewrite is the riskiest single change.
 
 ---
+
+## 8b. Addendum — the deployed build is a different artifact
+
+Resolved on 2026-12-01 from a screenshot of the user's executor: the script users actually run is
+`mostafaezzatrqm700-droid/FINDER@SCRIPT/UNKNOWN.lua` (12,994,209 B), a write-then-load stub that
+decodes and executes a **3,248,207-byte** payload — a later generation than the 296,666-byte file
+audited here, with a Cloudflare-Worker key gate, forced auto-execute, no game allowlist and ~1.9 MB
+of embedded PNG artwork. Full evidence, hashes, diff summary, risk register and the decode tool are
+in `docs/DEPLOYED_BUILD_PROVENANCE.md` and `dev/tools/unpack_stub.py`; two P0 tasks (P0-8, P0-9)
+were added to `docs/ROADMAP.md` as a result. The shared lineage (same settings files, `D.make`,
+`networkBusy`, `publicPrioritySeen`, `NYX-Finder-Config`) means the rest of this report still
+applies to it, minus the dead-code and Linkvertise findings, which the newer build had already
+dropped.
 
 ## 9. Branch note
 
