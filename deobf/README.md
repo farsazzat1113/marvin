@@ -29,6 +29,9 @@ Tooling:
 
 `.luau` = runs/parses as Luau; `.lua` = paste-into-executor script.
 
+Arabic quickstart for route A: [`ROUTE_A.ar.md`](ROUTE_A.ar.md) — one paste line, three commands,
+what to send back.
+
 ## 2. Readable vs encrypted, precisely
 
 ```
