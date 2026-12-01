@@ -2,7 +2,6 @@
 local t = require("./framework")
 local config = require("../src/Marvin/core/config")
 local http = require("../src/Marvin/net/http")
-local keys = require("../src/Marvin/net/keys")
 local log = require("../src/Marvin/core/log")
 
 return function()
@@ -14,7 +13,7 @@ return function()
             t.isNil(c.shareServer)
             t.isNil(c.readFeed)
             t.isFalse(http.new().enabled)
-            t.isFalse(keys.status().enabled)
+            -- The key-gate module is gone entirely (not even a deny stub).
         end)
         t.it("never treats legacy default-on flags as consent", function()
             for _, version in ipairs({ 1, 2 }) do

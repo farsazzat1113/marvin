@@ -7,22 +7,27 @@ just see the panel; consent is off by default for everyone.
 
 ## What you get
 
-`release/package/MarvinFinderRelease.rbxlx` — a ready-to-open XML place file:
+`release/package/MarvinFinderRelease-v2.rbxlx` — a ready-to-open XML place
+file:
 
-- bytes: 156,724
-- sha256: `38535a59a7d0863242f31be192262f5b7c8781a4153d88b498692f72f9ce7508`
+- bytes: 156,123
+- sha256: `b04dd98a6724db11c87b3fa44aa249683388c84cfd72fe92d23e6a987c980428`
 - generated deterministically by `release/tools/build_place.py` from
-  `release/src` + `release/default.project.json`; verified to embed all 29
-  scripts byte-identically (27 ModuleScripts, 1 server Script, 1 client
+  `release/src` + `release/default.project.json`; verified to embed all 28
+  scripts byte-identically (26 ModuleScripts, 1 server Script, 1 client
   LocalScript). Regenerate/verify any time: `python3 tools/build_place.py
-  [--verify]`.
+  --out MarvinFinderRelease-v2.rbxlx [--verify]`.
+- The original v1 `MarvinFinderRelease.rbxlx` (29 scripts, sha256
+  `38535a59…`) is preserved frozen and never regenerated; `check.sh`
+  verifies its recorded hash. v2 differs only by the removal of the retired
+  key-gate stub module (see `docs/AUTH_REMOVAL.md`).
 
 ## Install (2 minutes)
 
 **Option A — the prebuilt place file**
 
 1. Roblox Studio → **File → Open from File** → select
-   `MarvinFinderRelease.rbxlx`.
+   `MarvinFinderRelease-v2.rbxlx`.
 2. Confirm the tree exists:
    - `ReplicatedStorage/Marvin` (folders: core, net, product, adapters, ui)
    - `ServerScriptService/MarvinServer` (Script)
@@ -31,9 +36,9 @@ just see the panel; consent is off by default for everyone.
 
 **Option B — insertable model into your existing place**
 
-`release/package/MarvinFinderCompat.rbxmx` — the same 29 byte-identical
-scripts as an insertable model (bytes: 156,892; sha256
-`b29eff79bf3168a94492486219b1a19a85ea93c95dee7bd1646a80dc15167c87`).
+`release/package/MarvinFinderCompat.rbxmx` — the same 28 byte-identical
+scripts as an insertable model (bytes: 156,285; sha256
+`a041a197ac0897d9252e6fe8fed7145e84f4fd382096fdd32422eafa2267f402`).
 Use this when you already have a place file:
 
 1. Explorer → right-click **Workspace** → **Insert from File** → select

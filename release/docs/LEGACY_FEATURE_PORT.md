@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-30 · **Branch:** `arena/f7db326c-marvin`
 **Sources inspected:** the decoded legacy script (`UNKNOWN.lua`, 4,356 lines)
-and the full first-party release tree (`release/src`, 29 files). Restore point
+and the full first-party release tree (`release/src`, 28 files). Restore point
 before this work: commit `3cf4fa5`.
 
 This document records which legacy features were ported into the release,
@@ -55,7 +55,7 @@ The full subsystem map lives in `release/docs/FINDER_ARCHITECTURE.md`.
 | Legacy code (location) | Why excluded / replacement |
 |---|---|
 | Bootstrap auto-execution + remote code queue (`:28–64`) | Remote code download/execution. Gone by design. |
-| Key gate, key storage, periodic revalidation (`:3995–4055`, `:4304–4355`) | Credential handling. `net/keys` denies; no keys exist. |
+| Key gate, key storage, periodic revalidation (`:3995–4055`, `:4304–4355`) | Credential handling. Never ported; the `net/keys` deny-stub was later removed entirely — no key-related code exists in the tree (see `AUTH_REMOVAL.md`). |
 | Background telemetry: server/reporter/egg reporting (`:2291–2399`, `:3786–3824`) | Unauthorized data egress. No HTTP at all in the release. |
 | External server-list feed, 30-page cap (`:2400–2482`) | Third-party endpoints. Replaced by the first-party MemoryStore directory. |
 | Join notifications transmitting identifiers (`:2598–2617`, `:3556–3569`) | Identifier egress. Not ported. |

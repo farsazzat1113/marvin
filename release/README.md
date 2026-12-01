@@ -16,8 +16,10 @@ release/
   src/
     Marvin/
       core/               hardened pure modules (config, parse, stats, scoring,
-                          validate, ratelimit, ringbuffer, log, util)
-      net/                retired: HTTP and key-gate interfaces deny everything
+                          validate, ratelimit, ringbuffer, log, util,
+                          feedpages, smartjoin, lifecycle, present)
+      net/                retired: the HTTP interface denies everything; no
+                          key/auth module exists anywhere in the tree
       product/            Scanner, Finder, Selection (engine-agnostic);
                           SharedService, ServerBridge, ClientSession (injected I/O)
       adapters/
@@ -82,8 +84,9 @@ issuing anything.
 
 ## Removed legacy behavior (by design)
 
-- Key gate, key storage, and periodic key revalidation — gone (`net/keys`
-  denies; no keys exist).
+- Key gate, key storage, and periodic key revalidation — gone entirely; the
+  `net/keys` deny-stub module was removed, so no key-related code exists at
+  all (see `docs/AUTH_REMOVAL.md`).
 - All external HTTP, telemetry, Discord webhook/reporting, feature sync — gone
   (`net/http` has an empty allowlist and denies every call).
 - Bootstrap auto-execution and remote code download — gone.

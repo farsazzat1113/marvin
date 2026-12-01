@@ -8,6 +8,11 @@ source**. The original artifact is preserved byte-for-byte.
 
 ## 1. Package inspection (`package/MarvinFinderRelease.rbxlx`)
 
+> Update (auth-removal pass): the tree now ships **28** scripts — the
+> retired `net/keys` deny-stub was removed entirely. The current build is
+> `MarvinFinderRelease-v2.rbxlx`; the v1 file below is preserved frozen.
+> See `AUTH_REMOVAL.md`.
+
 XML place file, `<roblox version="4">`, parsed with `xml.etree.ElementTree`:
 **40 Items, 29 script-bearing** (7 Folders + 4 service containers + 29
 scripts). All class names are standard Studio-serializable classes
@@ -81,11 +86,13 @@ platform rules the code already handles with documented degradation.
 
 | Artifact | Format | Bytes | sha256 |
 |---|---|---|---|
-| `package/MarvinFinderRelease.rbxlx` (original, **untouched**) | XML place | 156,724 | `38535a59a7d0863242f31be192262f5b7c8781a4153d88b498692f72f9ce7508` |
-| `package/MarvinFinderCompat.rbxmx` (**new**) | XML model | 156,892 | `b29eff79bf3168a94492486219b1a19a85ea93c95dee7bd1646a80dc15167c87` |
+| `package/MarvinFinderRelease.rbxlx` (original v1, **frozen — never regenerated**) | XML place | 156,724 | `38535a59a7d0863242f31be192262f5b7c8781a4153d88b498692f72f9ce7508` |
+| `package/MarvinFinderRelease-v2.rbxlx` (**current**: no key module, 28 scripts) | XML place | 156,123 | `b04dd98a6724db11c87b3fa44aa249683388c84cfd72fe92d23e6a987c980428` |
+| `package/MarvinFinderCompat.rbxmx` (insertable model, rebuilt from current src) | XML model | 156,285 | `a041a197ac0897d9252e6fe8fed7145e84f4fd382096fdd32422eafa2267f402` |
 
-The `.rbxmx` embeds the **same 29 byte-identical sources** (round-trip
-verified against `release/src`) in an insertable container:
+The `.rbxmx` embeds **byte-identical sources** (round-trip verified against
+`release/src`; 28 scripts after the auth-removal pass) in an insertable
+container:
 
 ```
 MarvinFinder (Folder)
@@ -97,7 +104,7 @@ MarvinFinder (Folder)
 Built by `release/tools/build_compat.py` (reuses `build_place.py` mappings —
 single source of truth). Regenerate/verify:
 `python3 tools/build_compat.py [--verify] [--extract DIR]`.
-`tools/check.sh` stage 7 now verifies it on every run.
+`tools/check.sh` verifies it on every run (currently stage 8).
 
 ### Installation (compat model — into an existing place)
 

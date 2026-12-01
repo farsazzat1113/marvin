@@ -14,6 +14,9 @@ Usage:
     python3 tools/build_place.py --verify   # regenerate in memory, byte-compare
                                             # with the package file and round-trip
                                             # every embedded source against src/
+    python3 tools/build_place.py --out NAME # build/verify package/NAME instead
+                                            # (the frozen v1 artifact is preserved;
+                                            #  current sources build to v2)
 """
 import hashlib
 import json
@@ -23,7 +26,7 @@ import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # release/
-OUT = os.path.join(ROOT, "package", "MarvinFinderRelease.rbxlx")
+DEFAULT_OUT = "MarvinFinderRelease.rbxlx"
 
 INITS = (("init.server.luau", "Script"), ("init.client.luau", "LocalScript"),
          ("init.luau", "ModuleScript"))
@@ -164,6 +167,11 @@ def verify(xml_text):
 
 
 def main():
+    out_name = DEFAULT_OUT
+    if "--out" in sys.argv:
+        out_name = sys.argv[sys.argv.index("--out") + 1]
+        assert os.path.basename(out_name) == out_name, "--out takes a bare filename"
+    out_path = os.path.join(ROOT, "package", out_name)
     xml_text = render()
     problems = verify(xml_text)
     if problems:
@@ -171,23 +179,23 @@ def main():
             print("FAIL:", problem)
         return 1
     if "--verify" in sys.argv:
-        if not os.path.isfile(OUT):
-            print("FAIL: %s missing (run tools/build_place.py)" % OUT)
+        if not os.path.isfile(out_path):
+            print("FAIL: %s missing (run tools/build_place.py)" % out_path)
             return 1
-        with open(OUT, "rb") as fh:
+        with open(out_path, "rb") as fh:
             on_disk = fh.read()
         if on_disk != xml_text.encode("utf-8"):
-            print("FAIL: package/MarvinFinderRelease.rbxlx differs from release/src;"
-                  " rerun tools/build_place.py")
+            print("FAIL: package/%s differs from release/src;"
+                  " rerun tools/build_place.py --out %s" % (out_name, out_name))
             return 1
-        print("distribution artifact verified against release/src")
+        print("distribution artifact %s verified against release/src" % out_name)
         return 0
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "wb") as fh:
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    with open(out_path, "wb") as fh:
         fh.write(xml_text.encode("utf-8"))
     count = len(expected_sources())
     digest = hashlib.sha256(xml_text.encode("utf-8")).hexdigest()
-    print("wrote %s" % os.path.relpath(OUT, ROOT))
+    print("wrote %s" % os.path.relpath(out_path, ROOT))
     print("scripts/modules embedded: %d" % count)
     print("bytes: %d" % len(xml_text.encode("utf-8")))
     print("sha256: %s" % digest)

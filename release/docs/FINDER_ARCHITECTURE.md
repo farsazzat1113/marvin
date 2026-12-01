@@ -82,7 +82,7 @@ Adapters and entry points (the only Roblox-API code):
 | `ui/FinderPanel` | plain-Instance panel: status/feed/quality lines, consent + Smart Join + scope + rarity controls, filters, row rendering with mutation names/weight bands/join states, empty/loading/error states, F hotkey | core parse/**present** |
 | `client/init.client` | wires Finder+ClientSession+panel; restores Smart Join prefs; **consumes redirect marks**; 4s refresh / 2s tick loops | all of the above |
 | `server/init.server` | wires SharedService+bridge+adapters; publish loop; no remote on Studio/private/reserved | product, adapters |
-| `net/http`, `net/keys` | disabled stubs (empty allowlist, deny) — no third-party egress exists | — |
+| `net/http` | disabled stub (empty allowlist, deny) — no third-party egress exists; no key/auth module exists | — |
 
 ## 3. Legacy behavior → release location (parity map)
 

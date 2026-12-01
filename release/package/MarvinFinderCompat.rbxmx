@@ -2364,27 +2364,12 @@ return http
 </ProtectedString>
 						</Properties>
 					</Item>
-					<Item class="ModuleScript" referent="RBX26">
-						<Properties>
-							<string name="Name">keys</string>
-							<ProtectedString name="Source">--!nonstrict
--- The client-side ad/key gate from the foundation and legacy Finder is retired.
--- This does not authenticate anybody. Roblox and the experience's own server
--- enforce access; optional public-server actions are independently authorized.
-local keys = {}
-function keys.status()
-    return { enabled = false, message = "Legacy key gate retired; no key is requested or stored." }
-end
-return keys
-</ProtectedString>
-						</Properties>
-					</Item>
 				</Item>
-				<Item class="Folder" referent="RBX27">
+				<Item class="Folder" referent="RBX26">
 					<Properties>
 						<string name="Name">product</string>
 					</Properties>
-					<Item class="ModuleScript" referent="RBX28">
+					<Item class="ModuleScript" referent="RBX27">
 						<Properties>
 							<string name="Name">ClientSession</string>
 							<ProtectedString name="Source">--!nonstrict
@@ -2581,7 +2566,7 @@ return ClientSession
 </ProtectedString>
 						</Properties>
 					</Item>
-					<Item class="ModuleScript" referent="RBX29">
+					<Item class="ModuleScript" referent="RBX28">
 						<Properties>
 							<string name="Name">Finder</string>
 							<ProtectedString name="Source">--!nonstrict
@@ -2838,7 +2823,7 @@ return Finder
 </ProtectedString>
 						</Properties>
 					</Item>
-					<Item class="ModuleScript" referent="RBX30">
+					<Item class="ModuleScript" referent="RBX29">
 						<Properties>
 							<string name="Name">Scanner</string>
 							<ProtectedString name="Source">--!nonstrict
@@ -2903,7 +2888,7 @@ return Scanner
 </ProtectedString>
 						</Properties>
 					</Item>
-					<Item class="ModuleScript" referent="RBX31">
+					<Item class="ModuleScript" referent="RBX30">
 						<Properties>
 							<string name="Name">Selection</string>
 							<ProtectedString name="Source">--!nonstrict
@@ -2969,7 +2954,7 @@ return Selection
 </ProtectedString>
 						</Properties>
 					</Item>
-					<Item class="ModuleScript" referent="RBX32">
+					<Item class="ModuleScript" referent="RBX31">
 						<Properties>
 							<string name="Name">ServerBridge</string>
 							<ProtectedString name="Source">--!nonstrict
@@ -3035,7 +3020,7 @@ return ServerBridge
 </ProtectedString>
 						</Properties>
 					</Item>
-					<Item class="ModuleScript" referent="RBX33">
+					<Item class="ModuleScript" referent="RBX32">
 						<Properties>
 							<string name="Name">SharedService</string>
 							<ProtectedString name="Source">--!nonstrict
@@ -3308,11 +3293,11 @@ return SharedService
 						</Properties>
 					</Item>
 				</Item>
-				<Item class="Folder" referent="RBX34">
+				<Item class="Folder" referent="RBX33">
 					<Properties>
 						<string name="Name">ui</string>
 					</Properties>
-					<Item class="ModuleScript" referent="RBX35">
+					<Item class="ModuleScript" referent="RBX34">
 						<Properties>
 							<string name="Name">FinderPanel</string>
 							<ProtectedString name="Source">--!nonstrict
@@ -3729,11 +3714,11 @@ return FinderPanel
 				</Item>
 			</Item>
 		</Item>
-		<Item class="Folder" referent="RBX36">
+		<Item class="Folder" referent="RBX35">
 			<Properties>
 				<string name="Name">ServerScriptService</string>
 			</Properties>
-			<Item class="Script" referent="RBX37">
+			<Item class="Script" referent="RBX36">
 				<Properties>
 					<string name="Name">MarvinServer</string>
 					<bool name="Disabled">false</bool>
@@ -3819,11 +3804,11 @@ end)
 				</Properties>
 			</Item>
 		</Item>
-		<Item class="Folder" referent="RBX38">
+		<Item class="Folder" referent="RBX37">
 			<Properties>
 				<string name="Name">StarterPlayerScripts</string>
 			</Properties>
-			<Item class="LocalScript" referent="RBX39">
+			<Item class="LocalScript" referent="RBX38">
 				<Properties>
 					<string name="Name">MarvinClient</string>
 					<bool name="Disabled">false</bool>

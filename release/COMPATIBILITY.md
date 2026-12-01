@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-30
 **Assessed tree:** `release/src` at commit `2813536` (branch `arena/f7db326c-marvin`),
-file counts refreshed after the Finder-completion phase (29 files).
+file counts refreshed after the auth-removal pass (28 files).
 **Assessed target:** the normal Roblox Player, as a player inside a third-party
 live experience (e.g. *Steal an Egg*) that the user does **not** own.
 
@@ -12,15 +12,15 @@ by design.** Details and exact failure modes below.
 
 ## 1. Entry points and dependency graph (inspected, not assumed)
 
-29 source files, **two** entry points in **two different security contexts**:
+28 source files, **two** entry points in **two different security contexts**:
 
 | Entry point | Class | Container (per `default.project.json`) | Requires |
 |---|---|---|---|
 | `src/server/init.server.luau` | server `Script` | `ServerScriptService/MarvinServer` | `SharedService`, `ServerBridge`, `FieldSource`, `OwnerConfig`, `MemoryStoreDirectory`, `TeleportAdapter` |
 | `src/client/init.client.luau` | client `LocalScript` | `StarterPlayer/StarterPlayerScripts/MarvinClient` | `Finder`, `ClientSession`, `FieldSource`, `ClientPrefs`, `FinderPanel` |
 
-Module tree under `ReplicatedStorage/Marvin`: 13 `core/` (pure), 2 `net/`
-(retired deny-stubs), 6 `product/`, 5 `adapters/`, 1 `ui/`.
+Module tree under `ReplicatedStorage/Marvin`: 13 `core/` (pure), 1 `net/`
+(retired deny-stub; no key module exists), 6 `product/`, 5 `adapters/`, 1 `ui/`.
 
 All 51 `require` calls were enumerated with `grep`. Every one resolves inside
 the tree — there are **no missing or external module references**. Modules use

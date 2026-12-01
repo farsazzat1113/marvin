@@ -144,18 +144,20 @@ touched.
 
 ## 6. Automated results (executed in this environment)
 
-`PATH=.tools:$PATH bash release/tools/check.sh` → **ALL CHECKS PASSED (8/8)**:
+`PATH=.tools:$PATH bash release/tools/check.sh` → **ALL CHECKS PASSED (9/9
+after the auth-removal pass; 8/8 at the time of this stage)**:
 
 | Stage | Result |
 |---|---|
 | 1 luau-analyze (src + tests + diagnostics) | clean, **42 files**, 0 findings |
 | 2 luau-compile (same set) | clean |
 | 3 boundary rule (core/net engine-free) | clean |
-| 4 release unit tests | **118/118 passed** (incl. 2 new feed error-handling cases) |
-| 5 reference foundation regression | 118/118 passed |
-| 6 `MarvinFinderRelease.rbxlx` rebuild + verify | `38535a59…` — **unchanged** |
-| 7 `MarvinFinderCompat.rbxmx` rebuild + verify + embedded compile | `b29eff79…` — unchanged |
-| 8 `MarvinDiagnostics.rbxmx` rebuild + verify + embedded compile | `8a86707e…` — new |
+| 4 no-auth audit (added later) | clean |
+| 5 release unit tests | **118/118 passed** (incl. 2 new feed error-handling cases) |
+| 6 reference foundation regression | 118/118 passed |
+| 7 v1 `.rbxlx` frozen-hash check + v2 rebuild + verify | v1 `38535a59…` preserved; v2 `b04dd98a…` (28 scripts) |
+| 8 `MarvinFinderCompat.rbxmx` rebuild + verify + embedded compile | `a041a197…` (28 scripts) |
+| 9 `MarvinDiagnostics.rbxmx` rebuild + verify + embedded compile | `8a86707e…` |
 
 ## 7. Live-server checks (NOT executed — no Roblox runtime here)
 
