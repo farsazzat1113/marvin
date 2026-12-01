@@ -1,0 +1,41 @@
+[H] GETMETATABLE_G nil
+[H] MISSING_GLOBAL print0
+[H] Instance.new Camera
+[H] CALL Instance:Camera.GetLargestCutoffDistance <Instance:Camera> 0
+[H] CALL Instance:Camera.GetPartsObscuringTarget <Instance:Camera> 0 table
+[H] CALL Instance:Camera.GetPartsObscuringTarget <Instance:Camera> table 0
+[H] CALL CFrame.new
+[H] CALL Instance:Camera.Interpolate <Instance:Camera> 0 <(CFrame.new)> 1
+[H] CALL Instance:Camera.Interpolate <Instance:Camera> <(CFrame.new)> false 1
+[H] CALL Instance:Camera.Interpolate <Instance:Camera> <(CFrame.new)> <(CFrame.new)> table
+[H] CALL Instance:Camera.PanUnits <Instance:Camera> table
+[H] CALL Instance:Camera.ScreenPointToRay <Instance:Camera> table 0 0
+[H] CALL Instance:Camera.ScreenPointToRay <Instance:Camera> 0 table 0
+[H] CALL Instance:Camera.ScreenPointToRay <Instance:Camera> 0 0 table
+[H] CALL Instance:Camera.SetCameraPanMode <Instance:Camera> table
+[H] CALL Instance:Camera.SetRoll <Instance:Camera> table
+[H] CALL Instance:Camera.TiltUnits <Instance:Camera> table
+[H] CALL Instance:Camera.ViewportPointToRay <Instance:Camera> table 0 0
+[H] CALL Instance:Camera.ViewportPointToRay <Instance:Camera> 0 table 0
+[H] CALL Instance:Camera.ViewportPointToRay <Instance:Camera> 0 0 table
+[H] CALL Instance:Camera.WorldToScreenPoint <Instance:Camera> table
+[H] CALL Instance:Camera.WorldToViewportPoint <Instance:Camera> table
+[H] CALL Instance:Camera.ZoomToExtents <Instance:Camera> table <Vector3.one>
+[H] CALL Instance:Camera.ZoomToExtents <Instance:Camera> <(CFrame.new)> table
+[H] CALL Instance:Camera.GetPanSpeed 0
+[H] CALL Instance:Camera.GetRenderCFrame 0
+[H] CALL Instance:Camera.GetRoll 0
+[H] CALL Instance:Camera.GetTiltSpeed 0
+[H] CALL Instance:Camera.Destroy <Instance:Camera>
+[H] Instance.new Path2D
+[H] CALL Instance:Path2D.GetControlPoint <Instance:Path2D> 0
+[H] CALL Instance:Path2D.GetControlPoint <Instance:Path2D> 1
+[H] CALL Instance:Path2D.RemoveControlPoint <Instance:Path2D> 1
+[H] CALL Instance:Path2D.SetControlPoints <Instance:Path2D> table
+[H] CALL Instance:Path2D.Destroy <Instance:Path2D>
+[H] game:GetService MarketplaceService
+[H] game:GetService Workspace
+[H] Random.NextNumber -979 4876 -> 2515.3668743847825
+[H] Random.NextInteger -84346 92955 -> 38348
+[H] Random.NextInteger -150200 743692 -> 104025
+[H] LOADSTRING 14 nil
