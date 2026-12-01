@@ -145,8 +145,8 @@ so nothing was observed trying to phone home in this build's prefix.
 ## 6. How to finish it (two viable routes)
 
 **A. Finish it inside a real executor (fast, gives you the strings, not the source).**
-The VM rebuilds every constant out of a byte buffer, so all of them pass through `string.char`
-and `table.concat`. Load [`tools/string_pool_dumper.lua`](tools/string_pool_dumper.lua) in an
+The VM rebuilds every constant out of a byte buffer, so all of them pass through
+`buffer.tostring` / `table.concat` (and occasionally `string.char`). Load [`tools/string_pool_dumper.lua`](tools/string_pool_dumper.lua) in an
 executor, then run the loader, then `dumpStrings()` / `saveStrings("pool.txt")`. That yields the
 URLs, UI text, feature names and key-gate strings of the protected build — enough to prove what
 the build does and to compare against `UNKNOWN.lua`.
