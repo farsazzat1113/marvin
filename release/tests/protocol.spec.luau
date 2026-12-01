@@ -265,5 +265,25 @@ return function()
             t.isTrue(client:requestJoin(feed.rows[1].target, feed.rows[1].key, "manual"))
             t.eq(noted, feed.rows[1].target) -- hop-safe redirect detection
         end)
+        t.it("an empty feed is a valid update, not an error", function()
+            setup(); client:setConsent(true, false) -- directory empty: nobody sharing
+            t.isTrue(client:requestFeed())
+            t.eq(client.status, "feed_updated")
+            t.eq(#finder.sharedEntries, 0)
+            local feed = finder:view().feed
+            t.eq(feed.state, "ok"); t.eq(feed.count, 0) -- connected, zero rows
+            t.eq(finder:choose().action, "none") -- no candidates, no crash
+        end)
+        t.it("a malformed feed payload is rejected and surfaced", function()
+            setup(); client:setConsent(true, false)
+            local sent = {}
+            client.send = function(message) table.insert(sent, message); return true end
+            t.isTrue(client:requestFeed())
+            client:handle({op = "feed_result", seq = client.feedPending.seq, ok = true, rows = "garbage"})
+            t.eq(client.status, "feed_invalid")
+            t.eq(finder:view().feed.state, "error")
+            t.eq(finder:view().feed.error, "feed_invalid")
+            t.eq(#finder.sharedEntries, 0) -- nothing partial was applied
+        end)
     end)
 end

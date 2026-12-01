@@ -84,6 +84,15 @@ eggInstance:SetAttribute("MarvinRarity", 8)               -- integer 1..10
 Player consent is separate and always required in-game; owner switches only
 *permit* capabilities, never force them on players.
 
+## Verifying a test place (optional, removable)
+
+`release/package/MarvinDiagnostics.rbxmx` is an opt-in overlay that logs
+server/client initialization, RemoteEvent connectivity, panel construction,
+feed status and Smart Join readiness (`[MarvinDiag]` prefix), without
+modifying the installed tree. Insert it like Option B, publish to a test
+slot, and follow the checklist in `docs/RUNTIME_VERIFICATION.md`. Remove it
+after verifying.
+
 ## Controls
 
 - **F** toggles the panel (ignored while typing in a text box); **X** closes it.

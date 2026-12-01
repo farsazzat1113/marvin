@@ -11,10 +11,10 @@ LUAU="${LUAU:-luau}"
 LUAU_ANALYZE="${LUAU_ANALYZE:-luau-analyze}"
 LUAU_COMPILE="${LUAU_COMPILE:-luau-compile}"
 
-files=$(find src tests -name '*.luau' -not -path '*/reference/*' | sort)
+files=$(find src tests diagnostics -name '*.luau' -not -path '*/reference/*' | sort)
 status=0
 
-echo "== 1/7 analyzer (release) =="
+echo "== 1/8 analyzer (release) =="
 out=$("$LUAU_ANALYZE" $files 2>&1)
 if [ -n "$out" ]; then
     echo "$out"
@@ -25,7 +25,7 @@ else
 fi
 
 echo
-echo "== 2/7 compile (release) =="
+echo "== 2/8 compile (release) =="
 for f in $files; do
     if ! "$LUAU_COMPILE" --null "$f" >/dev/null 2>/tmp/marvin-release-compile.err; then
         echo "compile failure: $f"
@@ -36,7 +36,7 @@ done
 [ "$status" -eq 0 ] && echo "clean"
 
 echo
-echo "== 3/7 boundary rule (release core/net) =="
+echo "== 3/8 boundary rule (release core/net) =="
 # core/ and net/ stay engine-agnostic: no Roblox/executor globals, no wall
 # clock, no scheduler. The checker is the unchanged foundation fixture tool.
 if ! python3 reference/foundation/dev/tools/boundary.py src/Marvin/core/*.luau src/Marvin/net/*.luau; then
@@ -47,19 +47,19 @@ else
 fi
 
 echo
-echo "== 4/7 release unit tests =="
+echo "== 4/8 release unit tests =="
 if ! "$LUAU" tests/run.luau; then
     status=1
 fi
 
 echo
-echo "== 5/7 reference foundation regression (unchanged fixture) =="
+echo "== 5/8 reference foundation regression (unchanged fixture) =="
 if ! "$LUAU" reference/foundation/dev/tests/run.luau; then
     status=1
 fi
 
 echo
-echo "== 6/7 distribution artifact matches src =="
+echo "== 6/8 distribution artifact matches src =="
 # Regenerate first: deterministic output, and `dist`-style directories may be
 # evicted from sandbox snapshots while the package/ copy stays tracked in git.
 if ! python3 tools/build_place.py; then
@@ -69,7 +69,7 @@ elif ! python3 tools/build_place.py --verify; then
 fi
 
 echo
-echo "== 7/7 compatibility model artifact matches src =="
+echo "== 7/8 compatibility model artifact matches src =="
 # The insertable .rbxmx model embeds the same unmodified sources; regenerate
 # deterministically, byte-compare, and compile every embedded script.
 if ! python3 tools/build_compat.py; then
@@ -83,6 +83,27 @@ else
         if ! "$LUAU_COMPILE" --null "$f" >/dev/null 2>/tmp/marvin-compat-compile.err; then
             echo "compat compile failure: $f"
             cat /tmp/marvin-compat-compile.err
+            status=1
+        fi
+    done
+    [ "$status" -eq 0 ] && echo "clean"
+fi
+
+echo
+echo "== 8/8 diagnostics artifact matches diagnostics src =="
+# The opt-in runtime diagnostics overlay: rebuild deterministically,
+# byte-compare, and compile every embedded script.
+if ! python3 tools/build_diagnostics.py; then
+    status=1
+elif ! python3 tools/build_diagnostics.py --verify; then
+    status=1
+elif ! python3 tools/build_diagnostics.py --extract /tmp/marvin-diag-extract >/dev/null; then
+    status=1
+else
+    for f in /tmp/marvin-diag-extract/*.luau; do
+        if ! "$LUAU_COMPILE" --null "$f" >/dev/null 2>/tmp/marvin-diag-compile.err; then
+            echo "diagnostics compile failure: $f"
+            cat /tmp/marvin-diag-compile.err
             status=1
         fi
     done
