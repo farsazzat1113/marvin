@@ -19,6 +19,25 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/farsazzat1113/marvin/
 (The repository is public, so the raw link needs no token. In Studio you can
 also paste the file into the command bar instead.)
 
+### Without HttpGet (executors that do not implement it)
+
+The one-liner is only transport; the bundle itself needs no special APIs:
+
+1. Open the raw link above in a browser, select all (Ctrl+A), copy.
+2. Paste the whole file into the executor's script editor.
+3. Execute. The editor itself loads the code — no `loadstring`, no
+   `HttpGet`, and no network call from inside the executor.
+
+### Expected result by environment
+
+- **Your own place with the MARVIN install + tagged eggs:** the panel fills
+  with live data; feed and Smart Join work.
+- **Studio play-test / a place without the install:** local-only panel.
+- **Someone else's public server:** an empty panel — by design. The bundle
+  reads only instances the place owner tagged `MarvinObservable`; untagged
+  games expose nothing, and the legacy game-scraping exploit logic is not
+  part of this build.
+
 ## Provenance — this is NOT the legacy UNKNOWN script
 
 - Generated **exclusively from `release/src`** (the clean first-party
