@@ -1364,8 +1364,8 @@ local function createFinder(D)
     local localStates={}
     local reportStatus='Connecting'
     local queryStatus=''
-    local minRate,minRank=1e9,6
-    local serversMinValue=1e9
+    local minRate,minRank=0,0
+    local serversMinValue=0
     local joining=false
     local joinedEggSettingKey='UNKNOWNJoinedEggV1'
     local joinedEgg
@@ -1433,7 +1433,7 @@ local function createFinder(D)
         autoJoinMinValue=settings.autoJoinMinValue
     end
     if type(settings.myServer)=='boolean' then othersOnly=settings.myServer end
-    if type(settings.serversMinValue)=='number' and settings.serversMinValue>=1e9 and settings.serversMinValue<=50e9 then serversMinValue=settings.serversMinValue end
+    if type(settings.serversMinValue)=='number' and settings.serversMinValue>=0 and settings.serversMinValue<=50e9 then serversMinValue=settings.serversMinValue end
     -- Local Hop Finder state: local filter scan + self-driven public-server hop.
     local hopFinderEnabled=false
     local hopMinTier=0
@@ -1455,8 +1455,7 @@ local function createFinder(D)
     end)
     if type(settings.minRank)=='number' then
         local saved=math.floor(settings.minRank)
-        if saved>=6 and saved<=10 then minRank=saved
-        elseif saved==0 and settings.rarityMenu=='mythic-up-v1' then minRank=0 end
+        if saved>=0 and saved<=10 then minRank=saved end
     end
     local menuHotkey=Enum.KeyCode.F
     local sharingNotice=D.label(D.gui,'EGG FINDER ON • Sharing egg sightings & server ID',UDim2.new(0,12,1,-28),UDim2.new(1,-24,0,22),Color3.fromRGB(245,245,245),12)
@@ -2231,14 +2230,14 @@ local function createFinder(D)
     D.make('UICorner',{CornerRadius=UDim.new(0,6)},serversValueFrame)
     local serversValueLabel=D.label(serversValueFrame,'VALUE OF SERVERS',UDim2.fromOffset(8,0),UDim2.new(0.62,-8,1,0),Color3.new(1,1,1),11)
     serversValueLabel.TextXAlignment=Enum.TextXAlignment.Left
-    local serversValueInput=D.make('TextBox',{Name='ValueOfServersInput',Text=string.format('%gB',serversMinValue/1e9),PlaceholderText='1B - 50B',ClearTextOnFocus=false,Position=UDim2.new(0.64,0,0,3),Size=UDim2.new(0.36,-5,1,-6),BackgroundColor3=Color3.fromRGB(45,90,175),TextColor3=Color3.new(1,1,1),PlaceholderColor3=Color3.fromRGB(205,210,220),TextSize=13,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Center,BorderSizePixel=0},serversValueFrame)
+    local serversValueInput=D.make('TextBox',{Name='ValueOfServersInput',Text=string.format('%gB',serversMinValue/1e9),PlaceholderText='0B - 50B',ClearTextOnFocus=false,Position=UDim2.new(0.64,0,0,3),Size=UDim2.new(0.36,-5,1,-6),BackgroundColor3=Color3.fromRGB(45,90,175),TextColor3=Color3.new(1,1,1),PlaceholderColor3=Color3.fromRGB(205,210,220),TextSize=13,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Center,BorderSizePixel=0},serversValueFrame)
     D.make('UICorner',{CornerRadius=UDim.new(0,5)},serversValueInput)
     serversValueInput.TextColor3=Color3.fromRGB(255,255,255)
     local function parseServersMinValue(value)
         if type(value)~='string' then return nil end
         local number=value:match('^%s*(%d+%.?%d*)%s*[bB]%s*$')
         local amount=tonumber(number)
-        if not amount or amount<1 or amount>50 then return nil end
+        if not amount or amount<0 or amount>50 then return nil end
         return amount*1e9
     end
     serversValueInput.FocusLost:Connect(function()
@@ -2251,7 +2250,7 @@ local function createFinder(D)
             queryStatus='ALL SERVERS minimum set to '..serversValueInput.Text
         else
             serversValueInput.Text=string.format('%gB',serversMinValue/1e9)
-            queryStatus='Enter a value from 1B to 50B (example: 1.5B)'
+            queryStatus='Enter a value from 0B to 50B (example: 1.5B)'
         end
     end)
     -- Auto Join minimum is loaded from persistent settings above.
@@ -2637,7 +2636,7 @@ local function createFinder(D)
     D.flushReport=report
     local function refresh(forceAllServers)
         local epoch=queryEpoch
-        local baseQuery='?localJob='..Http:UrlEncode(game.JobId)..'&placeId='..game.PlaceId..'&limit=10&tier=public&minRate='..tostring(minRate)..'&minRank='..tostring(minRank)
+        local baseQuery='?localJob='..Http:UrlEncode(game.JobId)..'&placeId='..game.PlaceId..'&limit=100&tier=public&minRate='..tostring(minRate)..'&minRank='..tostring(minRank)
         local requestedCycle=cycleInfo()
         if requestedCycle then baseQuery=baseQuery..'&cycleRemainingMs='..tostring(math.max(0,requestedCycle.remaining*1000))..'&cycleId='..tostring(requestedCycle.resetAt) end
         if othersOnly and not forceAllServers then baseQuery=baseQuery..'&onlyJob='..Http:UrlEncode(game.JobId) end
@@ -3616,7 +3615,7 @@ local function createFinder(D)
                 end
             end
             table.sort(source,function(a,b) if othersOnly and a.trackedTaken~=b.trackedTaken then return a.trackedTaken==true end; if a.rate~=b.rate then return a.rate>b.rate end; return a.key<b.key end)
-            local limit=8
+            local limit=50
             while #source>limit do source[#source]=nil end
             for i,e in ipairs(source) do e.displayRank=i end
         for priorityRank,entry in ipairs(source) do
