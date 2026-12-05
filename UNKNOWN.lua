@@ -12,6 +12,7 @@
 --     [2] Finder core ........ services, GUI factory, parsing/formatting helpers
 --     [3] Glass Premium UI ... panel theme, header, settings overlay, animations
 --     [4] Network ............ config loader, broadcast, feed pagination, auto-join
+--     [4b] Hop Finder ........ local filter scan + self-driven public-server hop
 --     [5] Card renderer ...... egg cards, rarity/mutation glyphs, join flow
 --     [6] Scan loop .......... field-egg reader feeding the UI and the broadcaster
 --     [7] Key gate ........... glass key window, online validation + periodic recheck
@@ -1433,6 +1434,25 @@ local function createFinder(D)
     end
     if type(settings.myServer)=='boolean' then othersOnly=settings.myServer end
     if type(settings.serversMinValue)=='number' and settings.serversMinValue>=1e9 and settings.serversMinValue<=50e9 then serversMinValue=settings.serversMinValue end
+    -- Local Hop Finder state: local filter scan + self-driven public-server hop.
+    local hopFinderEnabled=false
+    local hopMinTier=0
+    local hopMinValue=0
+    local hopServerMode='Least'
+    local hopFinderSettingKey='UNKNOWNHopFinderV1'
+    if type(settings.hopMinTier)=='number' and settings.hopMinTier>=0 and settings.hopMinTier<=10 then hopMinTier=math.floor(settings.hopMinTier) end
+    if type(settings.hopMinValue)=='number' and settings.hopMinValue>=0 then hopMinValue=settings.hopMinValue end
+    if type(settings.hopMode)=='string' and (settings.hopMode=='Least' or settings.hopMode=='Most' or settings.hopMode=='Random') then hopServerMode=settings.hopMode end
+    if type(settings.hopFinder)=='boolean' then hopFinderEnabled=settings.hopFinder end
+    pcall(function()
+        local resume=Teleports:GetTeleportSetting(hopFinderSettingKey)
+        if type(resume)=='table' then
+            if resume.on==true then hopFinderEnabled=true end
+            if type(resume.minTier)=='number' and resume.minTier>=0 and resume.minTier<=10 then hopMinTier=math.floor(resume.minTier) end
+            if type(resume.minValue)=='number' and resume.minValue>=0 then hopMinValue=resume.minValue end
+            if type(resume.mode)=='string' and (resume.mode=='Least' or resume.mode=='Most' or resume.mode=='Random') then hopServerMode=resume.mode end
+        end
+    end)
     if type(settings.minRank)=='number' then
         local saved=math.floor(settings.minRank)
         if saved>=6 and saved<=10 then minRank=saved
@@ -1518,7 +1538,7 @@ local function createFinder(D)
         if type(writefile)~='function' then return end
         pcall(function()
             local function coords(p) return {p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset} end
-            writefile(settingsPath,Http:JSONEncode({myServer=othersOnly,minRank=minRank,rarityMenu='mythic-up-v1',serversMinValue=serversMinValue,autoJoinMinValue=autoJoinMinValue,autoJoin=autoJoinEnabled,autoExecute=autoExecuteEnabled,sizeFactor=sizeFactor,sizePercent=sizePercent,panel=coords(panel.Position),icon=coords(open.Position)}))
+            writefile(settingsPath,Http:JSONEncode({myServer=othersOnly,minRank=minRank,rarityMenu='mythic-up-v1',serversMinValue=serversMinValue,autoJoinMinValue=autoJoinMinValue,autoJoin=autoJoinEnabled,autoExecute=autoExecuteEnabled,sizeFactor=sizeFactor,sizePercent=sizePercent,hopFinder=hopFinderEnabled,hopMinTier=hopMinTier,hopMinValue=hopMinValue,hopMode=hopServerMode,panel=coords(panel.Position),icon=coords(open.Position)}))
         end)
     end
     local settingsButton=D.make('TextButton',{Name='SettingsButton',Text='SETTINGS',Position=UDim2.new(0,8,0,7),Size=UDim2.fromOffset(80,30),BackgroundColor3=Color3.fromRGB(42,44,52),BackgroundTransparency=0,TextColor3=Color3.fromRGB(255,255,255),TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=20},panel)
@@ -1707,7 +1727,7 @@ local function createFinder(D)
     resetTimer.TextTruncate=Enum.TextTruncate.AtEnd
     resetTimer.Active=false
     local refreshing=false
-    local list=D.make('ScrollingFrame',{Position=UDim2.fromOffset(10,102),Size=UDim2.new(1,-20,1,-284),BackgroundTransparency=1,BorderSizePixel=0,AutomaticCanvasSize=Enum.AutomaticSize.None,CanvasSize=UDim2.new(),ScrollBarThickness=6,ScrollBarImageColor3=Color3.fromRGB(56,205,255),ScrollBarImageTransparency=0.1},panel)
+    local list=D.make('ScrollingFrame',{Position=UDim2.fromOffset(10,102),Size=UDim2.new(1,-20,1,-412),BackgroundTransparency=1,BorderSizePixel=0,AutomaticCanvasSize=Enum.AutomaticSize.None,CanvasSize=UDim2.new(),ScrollBarThickness=6,ScrollBarImageColor3=Color3.fromRGB(56,205,255),ScrollBarImageTransparency=0.1},panel)
     
     --========================================================================--
     --  [3] MARVIN GLASS PREMIUM ANIMATED THEME
@@ -2287,6 +2307,210 @@ local function createFinder(D)
         if autoJoinEnabled then feedAt=-math.huge end
         paintAutoJoin()
         queryStatus=autoJoinEnabled and ('Smart Join ON: searching for egg >= '..string.format('%.1fB',autoJoinMinValue/1e9)..'/s') or 'Smart Join OFF'
+    end)
+    --============================================================================--
+    --  LOCAL HOP FINDER - local field scan against user filters; when nothing
+    --  matches, hops public servers on its own until a matching egg exists here.
+    --  Classic hop-finder design rebuilt on MARVIN's scanner (D.entries) and the
+    --  Roblox public server directory. Independent of the shared Finder feed.
+    --============================================================================--
+    local hopVisited={}
+    local hopVisitedPath='tenshi_hop_visited.json'
+    pcall(function()
+        if type(readfile)=='function' then
+            local decoded=Http:JSONDecode(readfile(hopVisitedPath))
+            if type(decoded)=='table' then hopVisited=decoded end
+        end
+    end)
+    local function saveHopVisited()
+        if type(writefile)~='function' then return end
+        pcall(function() writefile(hopVisitedPath,Http:JSONEncode(hopVisited)) end)
+    end
+    local hopFinderHeader=D.make('Frame',{Name='HopFinderHeader',Position=UDim2.new(0,10,1,-302),Size=UDim2.new(1,-20,0,28),BackgroundColor3=Color3.fromRGB(30,32,40),BorderSizePixel=0},panel)
+    D.make('UICorner',{CornerRadius=UDim.new(0,6)},hopFinderHeader)
+    local hopFinderStatus=D.label(hopFinderHeader,'HOP FINDER • OFF',UDim2.fromOffset(8,0),UDim2.new(1,-16,1,0),Color3.fromRGB(170,178,192),11)
+    hopFinderStatus.TextXAlignment=Enum.TextXAlignment.Left
+    local function setHopStatus(text,color)
+        hopFinderStatus.Text='HOP FINDER • '..text
+        hopFinderStatus.TextColor3=color
+    end
+    local hopRarityOptions={{name='Any',rank=0},{name='Legendary',rank=5},{name='Mythic',rank=6},{name='Cosmic',rank=7},{name='Secret',rank=8},{name='Eternal',rank=9},{name='Divine',rank=10}}
+    local hopRarityColors={Any=Color3.fromRGB(255,255,255),Legendary=Color3.fromRGB(255,170,60),Mythic=Color3.fromRGB(255,75,85),Cosmic=Color3.fromRGB(190,85,255),Secret=Color3.fromRGB(240,240,255),Eternal=Color3.fromRGB(218,202,236),Divine=Color3.fromRGB(255,205,55)}
+    local function hopRarityName(rank)
+        for _,opt in ipairs(hopRarityOptions) do if opt.rank==rank then return opt.name end end
+        return 'Any'
+    end
+    local hopRarityButton=D.make('TextButton',{Name='HopRarity',Text='',Position=UDim2.new(0,10,1,-266),Size=UDim2.new(0.5,-15,0,34),BackgroundColor3=Color3.fromRGB(67,70,80),TextColor3=Color3.new(1,1,1),TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0},panel)
+    D.make('UICorner',{CornerRadius=UDim.new(0,5)},hopRarityButton)
+    local hopModeButton=D.make('TextButton',{Name='HopMode',Text='',Position=UDim2.new(0.5,5,1,-266),Size=UDim2.new(0.5,-15,0,34),BackgroundColor3=Color3.fromRGB(67,70,80),TextColor3=Color3.new(1,1,1),TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0},panel)
+    D.make('UICorner',{CornerRadius=UDim.new(0,5)},hopModeButton)
+    local function paintHopControls()
+        local name=hopRarityName(hopMinTier)
+        hopRarityButton.Text='RARITY: '..name:upper()
+        hopRarityButton.TextColor3=hopRarityColors[name] or Color3.new(1,1,1)
+        hopModeButton.Text='SERVERS: '..(({Least='LEAST PLAYERS',Most='MOST PLAYERS',Random='RANDOM'})[hopServerMode])
+    end
+    local hopRarityIndex=1
+    for idx,opt in ipairs(hopRarityOptions) do if opt.rank==hopMinTier then hopRarityIndex=idx break end end
+    paintHopControls()
+    hopRarityButton.Activated:Connect(function()
+        if not active then return end
+        hopRarityIndex=hopRarityIndex%#hopRarityOptions+1
+        hopMinTier=hopRarityOptions[hopRarityIndex].rank
+        paintHopControls()
+        saveSettings()
+    end)
+    local hopModeOptions={'Least','Most','Random'}
+    hopModeButton.Activated:Connect(function()
+        if not active then return end
+        local idx=table.find(hopModeOptions,hopServerMode) or 1
+        hopServerMode=hopModeOptions[idx%#hopModeOptions+1]
+        paintHopControls()
+        saveSettings()
+    end)
+    local hopValueFrame=D.make('Frame',{Name='HopMinValue',Position=UDim2.new(0,10,1,-228),Size=UDim2.new(1,-20,0,34),BackgroundColor3=Color3.fromRGB(67,70,80),BorderSizePixel=0},panel)
+    D.make('UICorner',{CornerRadius=UDim.new(0,6)},hopValueFrame)
+    local hopValueLabel=D.label(hopValueFrame,'HOP MIN VALUE (/s)',UDim2.fromOffset(8,0),UDim2.new(0.62,-8,1,0),Color3.new(1,1,1),11)
+    hopValueLabel.TextXAlignment=Enum.TextXAlignment.Left
+    local hopValueInput=D.make('TextBox',{Name='HopMinValueInput',Text=hopMinValue>0 and string.format('%g',hopMinValue) or '',PlaceholderText='Any (ex: 1.5B)',ClearTextOnFocus=false,Position=UDim2.new(0.64,0,0,3),Size=UDim2.new(0.36,-5,1,-6),BackgroundColor3=Color3.fromRGB(45,90,175),TextColor3=Color3.new(1,1,1),PlaceholderColor3=Color3.fromRGB(205,210,220),TextSize=13,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Center,BorderSizePixel=0},hopValueFrame)
+    D.make('UICorner',{CornerRadius=UDim.new(0,5)},hopValueInput)
+    hopValueInput.FocusLost:Connect(function()
+        local text=hopValueInput.Text:match('^%s*(.-)%s*$')
+        if text=='' then
+            hopMinValue=0
+            saveSettings()
+            return
+        end
+        local parsed=D.parseValue and D.parseValue(text)
+        if parsed and parsed>=0 then
+            hopMinValue=parsed
+            hopValueInput.Text=text:upper()
+            saveSettings()
+        else
+            hopValueInput.Text=hopMinValue>0 and string.format('%g',hopMinValue) or ''
+            queryStatus='Hop value examples: 500M, 1.5B, 2T'
+        end
+    end)
+    local hopFinderToggle=D.make('TextButton',{Name='HopFinderToggle',Text='',Position=UDim2.new(0,10,1,-190),Size=UDim2.new(1,-20,0,34),BackgroundColor3=Color3.fromRGB(200,45,45),TextColor3=Color3.new(1,1,1),TextSize=13,Font=Enum.Font.GothamBold},panel)
+    D.make('UICorner',{CornerRadius=UDim.new(0,6)},hopFinderToggle)
+    local function paintHopFinder()
+        hopFinderToggle.Text=hopFinderEnabled and 'AUTO HOP FINDER: ON' or 'AUTO HOP FINDER: OFF'
+        hopFinderToggle.BackgroundColor3=hopFinderEnabled and Color3.fromRGB(30,165,85) or Color3.fromRGB(200,45,45)
+    end
+    paintHopFinder()
+    hopFinderToggle.Activated:Connect(function()
+        if not active then return end
+        hopFinderEnabled=not hopFinderEnabled
+        pcall(function() Teleports:SetTeleportSetting(hopFinderSettingKey,{on=hopFinderEnabled,minTier=hopMinTier,minValue=hopMinValue,mode=hopServerMode}) end)
+        saveSettings()
+        paintHopFinder()
+        queryStatus=hopFinderEnabled and ('Hop Finder ON: '..hopRarityName(hopMinTier)..(hopMinValue>0 and (' + >=%s/s'):format(string.format('%g',hopMinValue)) or '')) or 'Hop Finder OFF'
+    end)
+    local hopAvailableStates={Slot=true,Dropped=true}
+    local hopping=false
+    local hopServersCache,hopServersAt=nil,0
+    local foundNotified=false
+    local function hopMatches()
+        local best,count=nil,0
+        for _,entry in ipairs(D.entries()) do
+            if type(entry)=='table' and hopAvailableStates[tostring(entry.state)] then
+                local tier=tonumber(entry.tier) or 0
+                local rate=tonumber(entry.rate) or 0
+                if tier>=hopMinTier and rate>=hopMinValue then
+                    count+=1
+                    if not best or rate>(tonumber(best.rate) or 0) then best=entry end
+                end
+            end
+        end
+        return count,best
+    end
+    local function fetchHopServers()
+        if hopServersCache and os.clock()-hopServersAt<60 then return hopServersCache end
+        local order=hopServerMode=='Most' and 'Desc' or 'Asc'
+        local collected,cursor={},''
+        for _=1,(hopServerMode=='Random' and 3 or 2) do
+            local url=('https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=%s&excludeFullGames=true&limit=100%s'):format(game.PlaceId,order,cursor)
+            local body
+            if type(requestFn)=='function' then
+                local ok,res=pcall(requestFn,{Url=url,Method='GET',Timeout=8})
+                if ok and type(res)=='table' and tonumber(res.StatusCode or res.Status)==200 then body=res.Body end
+            end
+            if not body then
+                local ok,res=pcall(game.HttpGet,game,url)
+                if ok then body=res end
+            end
+            if not body then break end
+            local ok,data=pcall(Http.JSONDecode,Http,body)
+            if not ok or type(data)~='table' then break end
+            for _,server in ipairs(type(data.data)=='table' and data.data or {}) do
+                if server.id and server.id~=game.JobId then collected[#collected+1]=server end
+            end
+            if not data.nextPageCursor then break end
+            cursor='&cursor='..tostring(data.nextPageCursor)
+        end
+        hopServersCache,hopServersAt=collected,os.clock()
+        return collected
+    end
+    local function doHop()
+        if hopping then return end
+        local now=os.time()
+        local candidates={}
+        for _,server in ipairs(fetchHopServers()) do
+            local free=(tonumber(server.maxPlayers) or 0)-(tonumber(server.playing) or 0)
+            local seenAt=tonumber(hopVisited[server.id])
+            if free>=1 and (not seenAt or now-seenAt>1800) then candidates[#candidates+1]=server end
+        end
+        if #candidates==0 then
+            hopVisited={}
+            saveHopVisited()
+            hopServersCache=nil
+            setHopStatus('LIST EXHAUSTED - RESETTING',Color3.fromRGB(255,200,90))
+            return
+        end
+        table.sort(candidates,function(a,b)
+            if hopServerMode=='Most' then return (a.playing or 0)>(b.playing or 0) end
+            return (a.playing or 0)<(b.playing or 0)
+        end)
+        local pick=hopServerMode=='Random' and candidates[math.random(1,#candidates)] or candidates[math.random(1,math.min(#candidates,10))]
+        hopping=true
+        hopVisited[pick.id]=now
+        saveHopVisited()
+        pcall(function() Teleports:SetTeleportSetting(hopFinderSettingKey,{on=true,minTier=hopMinTier,minValue=hopMinValue,mode=hopServerMode}) end)
+        setHopStatus(('JOINING SERVER (%d PLAYERS)'):format(tonumber(pick.playing) or 0),Color3.fromRGB(255,154,61))
+        queryStatus='Hop Finder: joining a new server'
+        pcall(function() Teleports:TeleportToPlaceInstance(game.PlaceId,pick.id,D.player) end)
+        task.delay(12,function() hopping=false end)
+    end
+    task.spawn(function()
+        task.wait(4)
+        while active do
+            local ok,err=pcall(function()
+                if not hopFinderEnabled then setHopStatus('OFF',Color3.fromRGB(170,178,192));return end
+                if autoJoinEnabled then setHopStatus('PAUSED - SMART JOIN IS ON',Color3.fromRGB(255,194,77));return end
+                if not D.ready() then setHopStatus('WAITING FOR SCANNER',Color3.fromRGB(127,216,255));return end
+                local cycle=cycleInfo()
+                if cycle and type(cycle.remaining)=='number' and cycle.remaining<12 then setHopStatus('CYCLE RESET - WAITING',Color3.fromRGB(156,140,255));return end
+                local count,best=hopMatches()
+                if count>0 then
+                    local rateText='?'
+                    if best and best.rate and D.money then pcall(function() rateText=tostring(D.money(best.rate)) end) end
+                    setHopStatus(('FOUND %d • BEST: %s (%s/s)'):format(count,tostring(best and best.name or 'Egg'),rateText),Color3.fromRGB(77,255,122))
+                    if not foundNotified then
+                        foundNotified=true
+                        queryStatus=('Hop Finder: %d matching egg(s) on this server'):format(count)
+                        pcall(function()
+                            game:GetService('StarterGui'):SetCore('SendNotification',{Title='MARVIN • Hop Finder',Text=('Found %d matching egg(s) on this server'):format(count),Duration=6})
+                        end)
+                    end
+                    return
+                end
+                foundNotified=false
+                setHopStatus('NO MATCH - HOPPING',Color3.fromRGB(255,154,61))
+                doHop()
+            end)
+            if not ok then warn('Hop Finder:',err) end
+            task.wait(2)
+        end
     end)
     local publicBroadcastConfig=nil
     local featureConfig=nil
