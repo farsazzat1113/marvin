@@ -1374,8 +1374,10 @@ local function createFinder(D)
     end)
     -- [FREE BUILD] persistent egg log: every joined egg is appended to
     -- marvin_finder_log.json (local file only, capped at 500 entries).
+    local saveJoinedEggToFile
+    do
     local FINDER_LOG_FILE='marvin_finder_log.json'
-    local function saveJoinedEggToFile(saved)
+    saveJoinedEggToFile=function(saved)
         if type(writefile)~='function' or type(saved)~='table' then return end
         local log={}
         if type(isfile)=='function' and type(readfile)=='function' then
@@ -1396,6 +1398,7 @@ local function createFinder(D)
         }
         while #log>500 do table.remove(log,1) end
         writefile(FINDER_LOG_FILE,Http:JSONEncode(log))
+    end
     end
     local function rememberJoinedEgg(entry)
         if type(entry)~='table' or entry.uid==nil or tonumber(entry.placeId)==nil or type(entry.jobId)~='string' then return end
@@ -2339,6 +2342,7 @@ local function createFinder(D)
     --  places it. Mechanics come from the game itself (slot world models +
     --  proximity prompts). Every steal is appended to marvin_finder_log.json.
     --============================================================================--
+    do
     local stealBusy=false
     local stealEpoch=0
     local function getChar()
@@ -2496,6 +2500,7 @@ local function createFinder(D)
             task.wait(0.6)
         end
     end)
+    end
     --============================================================================--
     --  LOCAL HOP FINDER - local field scan against user filters; when nothing
     --  matches, hops public servers on its own until a matching egg exists here.

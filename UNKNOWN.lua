@@ -2314,6 +2314,7 @@ local function createFinder(D)
     --  places it. Mechanics come from the game itself (slot world models +
     --  proximity prompts). Every steal is appended to marvin_finder_log.json.
     --============================================================================--
+    do
     local stealBusy=false
     local stealEpoch=0
     local function getChar()
@@ -2471,6 +2472,7 @@ local function createFinder(D)
             task.wait(0.6)
         end
     end)
+    end
     --============================================================================--
     --  LOCAL HOP FINDER - local field scan against user filters; when nothing
     --  matches, hops public servers on its own until a matching egg exists here.
