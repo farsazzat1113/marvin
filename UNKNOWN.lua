@@ -1405,6 +1405,7 @@ local function createFinder(D)
     if not autoJoinEnabled and type(settings.autoJoin)=='boolean' then
         autoJoinEnabled=settings.autoJoin
     end
+    local stealEnabled=settings.steal==true
     local failedJobIds={}
     local function isJobFailed(jobId)
         local expiry=failedJobIds[jobId]
@@ -1537,7 +1538,7 @@ local function createFinder(D)
         if type(writefile)~='function' then return end
         pcall(function()
             local function coords(p) return {p.X.Scale,p.X.Offset,p.Y.Scale,p.Y.Offset} end
-            writefile(settingsPath,Http:JSONEncode({myServer=othersOnly,minRank=minRank,rarityMenu='mythic-up-v1',serversMinValue=serversMinValue,autoJoinMinValue=autoJoinMinValue,autoJoin=autoJoinEnabled,autoExecute=autoExecuteEnabled,sizeFactor=sizeFactor,sizePercent=sizePercent,hopFinder=hopFinderEnabled,hopMinTier=hopMinTier,hopMinValue=hopMinValue,hopMode=hopServerMode,panel=coords(panel.Position),icon=coords(open.Position)}))
+            writefile(settingsPath,Http:JSONEncode({myServer=othersOnly,minRank=minRank,rarityMenu='mythic-up-v1',serversMinValue=serversMinValue,autoJoinMinValue=autoJoinMinValue,autoJoin=autoJoinEnabled,autoExecute=autoExecuteEnabled,sizeFactor=sizeFactor,sizePercent=sizePercent,hopFinder=hopFinderEnabled,hopMinTier=hopMinTier,hopMinValue=hopMinValue,hopMode=hopServerMode,steal=stealEnabled,panel=coords(panel.Position),icon=coords(open.Position)}))
         end)
     end
     local settingsButton=D.make('TextButton',{Name='SettingsButton',Text='SETTINGS',Position=UDim2.new(0,8,0,7),Size=UDim2.fromOffset(80,30),BackgroundColor3=Color3.fromRGB(42,44,52),BackgroundTransparency=0,TextColor3=Color3.fromRGB(255,255,255),TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=20},panel)
@@ -2288,7 +2289,7 @@ local function createFinder(D)
     end)
     -- Smart Auto Join: targets top eggs with zero-delay sniping and multi-server fallback.
     local autoJoinBusy=false
-    local autoJoinButton=D.make('TextButton',{Name='AutoJoin',Text='SMART JOIN: OFF',Position=UDim2.new(0,10,1,-52),Size=UDim2.new(1,-20,0,40),BackgroundColor3=Color3.fromRGB(200,45,45),TextColor3=Color3.new(1,1,1),TextSize=13,Font=Enum.Font.GothamBold},panel)
+    local autoJoinButton=D.make('TextButton',{Name='AutoJoin',Text='SMART JOIN: OFF',Position=UDim2.new(0,10,1,-52),Size=UDim2.new(0.5,-15,0,40),BackgroundColor3=Color3.fromRGB(200,45,45),TextColor3=Color3.new(1,1,1),TextSize=13,Font=Enum.Font.GothamBold},panel)
     D.make('UICorner',{CornerRadius=UDim.new(0,6)},autoJoinButton)
     autoJoinButton.TextScaled=true;autoJoinButton.TextWrapped=false
     D.make('UITextSizeConstraint',{MinTextSize=1,MaxTextSize=14},autoJoinButton)
@@ -2306,6 +2307,169 @@ local function createFinder(D)
         if autoJoinEnabled then feedAt=-math.huge end
         paintAutoJoin()
         queryStatus=autoJoinEnabled and ('Smart Join ON: searching for egg >= '..string.format('%.1fB',autoJoinMinValue/1e9)..'/s') or 'Smart Join OFF'
+    end)
+    --============================================================================--
+    --  AUTO STEAL - walks to the best local egg that matches YOUR finder filter
+    --  (>= MIN AUTO JOIN VALUE + rarity menu), grabs it, carries it home and
+    --  places it. Mechanics come from the game itself (slot world models +
+    --  proximity prompts). Every steal is appended to marvin_finder_log.json.
+    --============================================================================--
+    local stealBusy=false
+    local stealEpoch=0
+    local function getChar()
+        local ch=D.player and D.player.Character
+        if not ch then return nil end
+        local hrp=ch:FindFirstChild('HumanoidRootPart')
+        local hum=ch:FindFirstChildOfClass('Humanoid')
+        if hrp and hum and hum.Health>0 then return ch,hrp,hum end
+        return nil
+    end
+    local function eggPos(model)
+        if not model then return nil end
+        local ok,cf=pcall(function() return model:GetPivot() end)
+        if ok and cf then return cf.Position end
+        local part=model.PrimaryPart or model:FindFirstChildWhichIsA('BasePart',true)
+        return part and part.Position or nil
+    end
+    local function carryingEgg(ch,model)
+        if model and ch and pcall(function() return model:IsDescendantOf(ch) end) then
+            if model:IsDescendantOf(ch) then return true end
+        end
+        if not ch then return false end
+        local ok,flag=pcall(function()
+            return ch:GetAttribute('CarryingEgg') or ch:GetAttribute('Carrying') or ch:GetAttribute('HoldingEgg')
+        end)
+        return ok==true and flag~=nil and flag~=false
+    end
+    local function basePos()
+        local ch,hrp=getChar()
+        if not hrp then return nil end
+        local ok,loc=pcall(function() return D.player.RespawnLocation end)
+        if ok and loc then return loc.Position+Vector3.new(0,3,0) end
+        local sp=workspace:FindFirstChildWhichIsA('SpawnLocation',true)
+        if sp then return sp.Position+Vector3.new(0,3,0) end
+        return nil
+    end
+    local function moveTo(pos,epoch,speed)
+        local ch,hrp=getChar()
+        if not hrp or not pos then return false end
+        speed=speed or 60
+        pcall(function() hrp.Anchored=true end)
+        pcall(function()
+            while stealEpoch==epoch and stealEnabled do
+                local c,root=getChar()
+                if not root then break end
+                local delta=pos-root.Position
+                local dist=delta.Magnitude
+                if dist<3 then break end
+                root.CFrame=CFrame.new(root.Position+delta.Unit*math.min(dist,speed*0.05))
+                task.wait(0.05)
+            end
+        end)
+        pcall(function() local c,root=getChar(); if root then root.Anchored=false end end)
+        local ch2,hrp2=getChar()
+        return stealEpoch==epoch and hrp2~=nil and (hrp2.Position-pos).Magnitude<6
+    end
+    local function grabUntilCarried(model,epoch)
+        if type(fireproximityprompt)~='function' then return false end
+        local deadline=os.clock()+8
+        while stealEpoch==epoch and stealEnabled and os.clock()<deadline do
+            local ch=getChar()
+            if not ch then return false end
+            if carryingEgg(ch,model) then return true end
+            local prompt=model and model:FindFirstChildWhichIsA('ProximityPrompt',true)
+            if prompt then
+                pcall(function() prompt.HoldDuration=0 end)
+                pcall(fireproximityprompt,prompt)
+            end
+            task.wait(0.15)
+        end
+        local ch=getChar()
+        return ch~=nil and carryingEgg(ch,model)
+    end
+    local function placeAtBase(bp,epoch)
+        if type(fireproximityprompt)~='function' or not bp then return false end
+        local prompts={}
+        for _,obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA('ProximityPrompt') then
+                local par=obj.Parent
+                local pos=par and (par:IsA('BasePart') and par.Position or par:IsA('Attachment') and par.WorldPosition)
+                if pos and (pos-bp).Magnitude<15 then prompts[#prompts+1]=obj end
+            end
+        end
+        local deadline=os.clock()+8
+        while stealEpoch==epoch and stealEnabled and os.clock()<deadline do
+            local ch=getChar()
+            if not ch then return false end
+            if not carryingEgg(ch,nil) then return true end
+            for _,pr in ipairs(prompts) do
+                pcall(function() pr.HoldDuration=0 end)
+                pcall(fireproximityprompt,pr)
+            end
+            task.wait(0.2)
+        end
+        local ch=getChar()
+        return ch~=nil and not carryingEgg(ch,nil)
+    end
+    local stealButton=D.make('TextButton',{Name='AutoSteal',Text='AUTO STEAL: OFF',Position=UDim2.new(0.5,5,1,-52),Size=UDim2.new(0.5,-15,0,40),BackgroundColor3=Color3.fromRGB(200,45,45),TextColor3=Color3.new(1,1,1),TextSize=13,Font=Enum.Font.GothamBold},panel)
+    D.make('UICorner',{CornerRadius=UDim.new(0,6)},stealButton)
+    stealButton.TextScaled=true;stealButton.TextWrapped=false
+    D.make('UITextSizeConstraint',{MinTextSize=1,MaxTextSize=14},stealButton)
+    local function paintSteal()
+        stealButton.Text=stealEnabled and 'AUTO STEAL: ON' or 'AUTO STEAL: OFF'
+        stealButton.BackgroundColor3=stealEnabled and Color3.fromRGB(30,165,85) or Color3.fromRGB(200,45,45)
+    end
+    paintSteal()
+    stealButton.Activated:Connect(function()
+        if not active then return end
+        stealEnabled=not stealEnabled
+        stealEpoch+=1
+        saveSettings()
+        paintSteal()
+        queryStatus=stealEnabled and 'Auto Steal ON: hunting your filtered eggs in this server' or 'Auto Steal OFF'
+    end)
+    task.spawn(function()
+        while active do
+            if stealEnabled and not stealBusy and not joining then
+                stealBusy=true
+                stealEpoch+=1
+                local epoch=stealEpoch
+                local ok,err=pcall(function()
+                    local best,bestModel=nil,nil
+                    for _,e in ipairs(D.entries()) do
+                        if not e.unresolved and tonumber(e.rate) and e.rate>=autoJoinMinValue and e.uid then
+                            local tier=tonumber(e.localTier or e.tier or 0) or 0
+                            if minRank==0 or tier>=minRank then
+                                local model=e.model or modelFor(tostring(e.uid))
+                                if model and eggPos(model) then
+                                    if not best or e.rate>(best.rate or 0) then best,bestModel=e,model end
+                                end
+                            end
+                        end
+                    end
+                    if not best then return end
+                    queryStatus='Auto Steal: going for '..tostring(best.name)
+                    local pos=eggPos(bestModel)
+                    if pos and moveTo(pos+Vector3.new(0,2,0),epoch,60) then
+                        if grabUntilCarried(bestModel,epoch) then
+                            queryStatus='Auto Steal: carrying '..tostring(best.name)..' home'
+                            local bp=basePos()
+                            if bp then
+                                moveTo(bp,epoch,70)
+                                placeAtBase(bp,epoch)
+                            end
+                            pcall(saveJoinedEggToFile,{placeId=game.PlaceId,jobId=game.JobId,uid=tostring(best.uid),name=tostring(best.name or 'Unknown egg'),rate=tonumber(best.rate) or 0,rarity=tostring(best.rarity or 'Unknown'),mutations=tostring(best.mutations or best.mutationText or ''),scale=tonumber(best.scale),weight=tonumber(best.weight),area=tostring(best.area or ''),source='steal'})
+                            queryStatus='Auto Steal: '..tostring(best.name)..' secured'
+                        else
+                            queryStatus='Auto Steal: grab failed for '..tostring(best.name)
+                        end
+                    end
+                end)
+                if not ok then warn('[MARVIN Auto Steal]',err) end
+                stealBusy=false
+            end
+            task.wait(0.6)
+        end
     end)
     --============================================================================--
     --  LOCAL HOP FINDER - local field scan against user filters; when nothing
