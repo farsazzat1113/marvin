@@ -143,12 +143,18 @@ local function svc(name)
     return services[name]
 end
 
+__HTTP_GETS = {}
+__EXECUTED_SRCS = {}
 game = setmetatable({ JobId = "job-test", PlaceId = 12345 }, {
     __index = function(t, k)
         if k == "GetService" then return function(_, n) return svc(n) end end
         if k == "IsLoaded" then return function() return true end end
         if k == "Loaded" then return newSignal() end
-        if k == "HttpGet" then return function() return "" end end
+        if k == "HttpGet" then return function(_, url)
+            table.insert(__HTTP_GETS, tostring(url))
+            if type(url) == "string" and url:find("MarvinFinderFree.lua", 1, true) then return "--MARVIN-FINDER-SRC" end
+            return ""
+        end end
         return instMT.__index(t, k)
     end,
     __newindex = function(t, k, v) rawset(t, k, v) end,
@@ -165,6 +171,10 @@ workspace = setmetatable({ CurrentCamera = NI("Camera") }, {
     end,
     __newindex = function(t, k, v) rawset(t, k, v) end,
 })
+
+services["RbxAnalyticsService"] = setmetatable({
+    GetClientId = function() return "CLIENT-ID-TEST" end,
+}, { __index = function(t, k) return instMT.__index(t, k) end, __newindex = function(t, k, v) rawset(t, k, v) end })
 
 services["HttpService"] = setmetatable({
     JSONEncode = function(_, v) return tostring(v) end,
@@ -187,11 +197,12 @@ require = function(obj)
     return __MODULES[n] or {}
 end
 getgenv = function() return _GG end
+gethwid = function() return "HWID-TEST-0001" end
 _GG = {}
 readfile = function() return "{}" end
 writefile = function() end
 isfile = function() return false end
-loadstring = function(src) return function() end end
+loadstring = function(src) return function() table.insert(__EXECUTED_SRCS, src) end end
 fireproximityprompt = nil
 queue_on_teleport = nil
 request = nil
