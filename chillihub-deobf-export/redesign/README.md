@@ -1,82 +1,87 @@
-# Chilli Hub — GLASS EDITION (redesign of the deobfuscated build)
+# Chilli Hub — GLASS EDITION
 
-**Main deliverable:** `StealAnEggg.glass.lua` — the full Chilli Hub script,
-completely re-themed, runnable standalone, with the MARVIN glass Hop Finder
-panel integrated.
+## ⭐ Primary deliverable: `ChilliGlass.lua` (runtime overlay)
 
-## What changed vs. the plain deobf (`../deobf/`)
+**The official script runs 100% untouched — every feature, event handler and
+contextual button works exactly as shipped. The glass design and the MARVIN
+Hop Finder card are applied on top at runtime.**
 
-### 1. Complete visual redesign (glass theme)
-Every color in the UI library and loading screen was remapped
-(`apply_glass_theme.py` — 54 exact, counted replacements; logic untouched):
+Why this approach: the static deobf rebuild (`StealAnEggg.glass.lua`, below)
+can never restore the 11 `q:Gl` closures whose bodies live only inside the
+Luraph VM. The overlay sidesteps that completely by launching the original
+script (`../original/StealAnEggg_v2422.txt`) and restyling its live instances.
 
-| Before (stock Chilli) | After (glass) |
+### How it works
+1. **Launch original** — `loadstring(game:HttpGet(original raw URL))()`, untouched.
+2. **Live skin engine** (`skinAll`, every 0.25 s) — scans `gethui()`/CoreGui for
+   the hub's GUIs (`ChilliRB` / `ChilliLibraryOwned` attributes,
+   `ChilliHubLoading`, `ChilliQuickBar`) and remaps the stock palette in place:
+
+| Stock Chilli | Glass |
 |---|---|
 | Green accent `58,255,55` | Cyan `56,205,255` |
-| Navy window gradient `0,36,84 → 0,31,54` | Glass `26,30,46 → 13,15,23` |
-| Green toggle gradient | Cyan → purple `56,205,255 → 140,110,255` |
-| Red title bar `253,86,89 → 255,11,15` | Cyan → purple gradient |
-| Dark red top bar `111,0,2` | Glass dark `16,19,29` + cyan stroke |
-| Flat red danger `239,28,28` | Refined red-pink `215,45,70` |
-| Gray buttons `89,89,89` / `44,44,52` / `32,32,38` | Glass `44,50,68` / `40,46,62` / `26,30,42` |
-| Loading bar red→orange | Cyan → purple |
+| Navy `0,36,84` / `0,31,54` | `26,30,46` / `13,15,23` |
+| Titlebar `253,86,89` / `255,11,15` | Cyan `56,205,255` / purple `140,110,255` |
+| Dark red `111,0,2` / `175,0,0` | `16,19,29` / `140,35,55` |
+| Reds `239,28,28` | Refined `215,45,70` |
+| Grays `89,89,89` / `44,44,52` / `32,32,38` / `42,42,50` | Blue-gray glass family |
 
-Window chrome upgrades in `02_ui_library.lua` (`w.Window`):
-- main window: 12 px rounded corners + `ClipsDescendants`
-- main stroke: 1.4 px cyan→purple→pink `UIGradient` (rotation 30), 0.35 transparency
-- background transparency `0.4 → 0.12` (solid glass panel instead of washed-out)
+   Because the skin re-runs continuously, anything the library repaints on its
+   own (state changes, tab switches) is re-glassed automatically.
 
-### 2. MARVIN glass Hop Finder panel
-Injected into **Auto Hop → Egg Finder** (top of the section), built with plain
-`Instance.new` so it does not depend on the library internals
-(`finder_card_block.lua` — injected into `03_main.lua` right after the
-"Auto Hop" toggle is created):
+3. **Chrome upgrade** (`upgradeChrome`, once per window via `GlassChrome`
+   attribute) — 12 px `UICorner`, `ClipsDescendants`, glass transparency 0.12,
+   and a 1.4 px cyan→purple→pink gradient stroke on the main window.
 
-- Title **HOP FINDER** + live status dot + status text (mirrors the hub's own
-  hop status: Idle / Scanning / Filter Egg Here / Night / …)
-- **Rarity** cycle button → `By.rar = W[20].minRar(name)`
-- **Mode** cycle button → `W[25].hopWhen` (Steal Then Hop / Until Egg Matches /
-  After Rare Spawns)
-- **Min value** box (`250k`, `50m`, `1.5b`) → `By.minV`
-- Big red/green **ON/OFF** button → the section's own Auto Hop toggle
-  (`Fy:Set(...)` — keeps the hub's warning-dialog flow intact)
-- Live paint loop on `RunService.Heartbeat` reflects the real hub state even if
-  you change the original controls instead.
+4. **MARVIN Hop Finder card** (`ensureCard`) — injected at the top of the real
+   **Egg Finder** section, wired to the hub's **real** controls:
+   - big ON/OFF button → clicks the hub's own Auto Hop toggle
+     (`firesignal` / VirtualInputManager) so the hub's warning flow stays intact
+   - **Rarity** / **Mode** buttons → open the hub's real dropdowns; labels
+     mirror the current real values
+   - **Min value** box → types into the real Min Value slider box and fires its
+     `FocusLost` so the hub parses it with its own logic
+   - status dot + text mirror the hub's own status label
+     (IDLE / SCANNING / FILTER EGG HERE / NIGHT / …)
+   - the skin engine never touches the card subtree (`inCard` guard)
 
-Nothing was removed — all original controls, tabs, and features are still there.
+5. Guarded by `getgenv().ChilliGlassLoaded`; safe against double execution.
 
-### 3. Standalone runtime wiring
-The deobfuscated parts were analysis-grade: the main chunk expected the Luraph
-VM to inject `u` (UI library) and `q` (VM utils) into its environment.
-`build_glass.py` re-wires them:
+### Loader
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/farsazzat1113/marvin/arena/f7db326c-marvin/chillihub-deobf-export/redesign/ChilliGlass.lua?v=" .. os.time()))()
+```
+(`LOADER.lua` also has a queue_on_teleport variant for Auto Hop sessions.)
 
-- `local u = UI;` — the UI library from part 2
-- `q` shim implementing the observed semantics: `q:al` (append list),
-  `q:cl` (collect + `.n`), `q:Wl` (identity for generic-for), `q[92]`
-  (varargs passthrough), `q:Gl` (register-table closure factory — see caveat)
+### Verification
+- `luau-compile --only-parse` — PASS.
+- `../tools/glass_skin_test.lua` — full simulation against a fake Chilli UI tree:
+  palette remap, chrome upgrade, card injection, card protection from the skin,
+  real-toggle click-through, ON-state mirror, status mirror, rarity/mode value
+  mirror, min-value write-through + FocusLost, real dropdown open — **ALL PASS**.
 
-## Caveat: q:Gl closures
-11 call sites (in `02_admin#1`, `10_steal#1/#2`, `20_farm#1/#8`) instantiate
-closures whose bodies stayed **inside the Luraph VM** (they never existed as
-Lua source in the dump). The shim returns a callable register table so those
-paths degrade safely inside their xpcall-protected feature registrations; the
-affected sub-features may be partially inert. Everything else (61 feature
-registrations, UI, hop/finder, ESP, config system) runs.
+---
 
-## Verification
-- `luau-compile --only-parse` passes for all 3 parts and the combined build.
-- Full-build smoke test under a mock Roblox environment
-  (`../tools/mock_roblox.lua`): script runs to completion, window + 7 tabs +
-  sections build, and the **MarvinHopFinder card is created with all 9
-  children** (title, dot, status, rarity, mode, min-value, toggle…).
-- Isolated interaction test (`../tools/finder_card_test.lua`): toggle, rarity
-  cycle, mode cycle, min-value parsing (`50m` → 50,000,000), status mirroring
-  and settings persistence pokes all pass.
+## Static rebuild: `StealAnEggg.glass.lua` (superseded)
 
-## Rebuild
+Standalone re-themed build of the deobfuscated parts (1,514,766 B, parse OK,
+smoke-verified window + tabs + card). **Feature-incomplete by construction:**
+the 11 `q:Gl` VM-internal closures (sites in `02_admin`, `10_steal`, `20_farm`)
+never existed as Lua source, so those sub-features are inert. Kept for
+reference; use `ChilliGlass.lua` instead.
+
+### Static-build internals (reference)
+- `apply_glass_theme.py` — 54 counted color replacements over fresh deobf parts
+- `01_loading.lua` / `02_ui_library.lua` / `03_main.lua` — themed parts
+- `finder_card_block.lua` — self-contained card source injected after the
+  Auto Hop toggle anchor in `03_main.lua`
+- `build_glass.py` — assembles the combined file, wires `u`/`q` shims
+- Verified by `../tools/mock_roblox.lua` smoke test (MarvinHopFinder card
+  created with all 9 children) and `../tools/finder_card_test.lua`
+  (toggle paint, rarity/mode cycle, `50m` parse, status mirror).
+
+### Rebuild (static, reference only)
 ```sh
 python3 apply_glass_theme.py   # only on a FRESH copy of ../deobf parts
 python3 build_glass.py         # assemble StealAnEggg.glass.lua
 ```
-(The theme script is idempotent-checked: it asserts every replacement exists,
-so only run it on un-themed files.)
