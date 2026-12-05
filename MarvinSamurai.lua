@@ -1495,20 +1495,47 @@ local function createFinder(D)
     D.make('UICorner',{CornerRadius=UDim.new(0,4)},panel)
     D.make('UIStroke',{Color=Color3.fromRGB(69,26,26),Thickness=2},panel)
     local bar=D.make('Frame',{Position=UDim2.fromOffset(1,1),Size=UDim2.new(1,-2,0,45),BackgroundColor3=Color3.fromRGB(0,0,0),BorderSizePixel=0},panel)
-    -- Samurai dragon: orbits the panel border while the panel is open.
+    -- Samurai dragon v2: sleek serpent of tapering gold->crimson segments
+    -- orbiting JUST OUTSIDE the panel border — no emoji, never covers content.
     do
-        local dragon=D.make('TextLabel',{Name='MarvinDragon',Text='🐉',BackgroundTransparency=1,Size=UDim2.fromOffset(46,46),Font=Enum.Font.GothamBlack,TextSize=34,TextStrokeTransparency=0.55,TextStrokeColor3=Color3.fromRGB(212,175,55),ZIndex=60,Visible=false},D.gui)
-        local dragonAngle=math.random()*6.283
+        local SEG=16
+        local segs={}
+        for i=1,SEG do
+            local t=(i-1)/(SEG-1) -- 0 = الراس ... 1 = الذيل
+            local seg=D.make('Frame',{Name='MarvinDragonSeg'..i,BorderSizePixel=0,AnchorPoint=Vector2.new(0.5,0.5),ZIndex=2,
+                Size=UDim2.fromOffset(10-6*t,5-2.6*t),
+                BackgroundColor3=Color3.fromRGB(math.floor(212+(110-212)*t+0.5),math.floor(175+(18-175)*t+0.5),math.floor(55+(18-55)*t+0.5)),
+                BackgroundTransparency=0.05+0.5*t,Visible=false},D.gui)
+            D.make('UICorner',{CornerRadius=UDim.new(1,0)},seg)
+            segs[i]=seg
+        end
+        local dragonAngle=0
+        local GAP=(2*math.pi*0.42)/SEG -- الثعبان مغطي ~42% من المحيط
+        local MARGIN=7 -- المسافة برّه حرف البانل بالظبط
+        local function orbit(a,ox,oy,hw,hh)
+            local ca,sa=math.cos(a),math.sin(a)
+            local t=math.min(hw/math.max(math.abs(ca),1e-6),hh/math.max(math.abs(sa),1e-6))+MARGIN
+            return ox+t*ca,oy+t*sa
+        end
         local hb=game:GetService('RunService').Heartbeat:Connect(function(dt)
-            if not panel.Visible then dragon.Visible=false return end
-            dragon.Visible=true
-            dragonAngle=dragonAngle+dt*1.7
-            local ap=panel.AbsolutePosition
+            local show=panel.Visible
+            for i=1,SEG do segs[i].Visible=show end
+            if not show then return end
+            dragonAngle=dragonAngle+dt*0.9
             local sz=panel.AbsoluteSize
-            local x=ap.X+sz.X/2+math.cos(dragonAngle)*(sz.X/2+30)
-            local y=ap.Y+sz.Y/2+math.sin(dragonAngle)*(sz.Y/2+26)
-            dragon.Position=UDim2.fromOffset(x-23,y-23)
-            dragon.Rotation=math.sin(dragonAngle*2)*12
+            local pp=panel.AbsolutePosition
+            local gp=D.gui.AbsolutePosition
+            local ox=pp.X-gp.X+sz.X/2
+            local oy=pp.Y-gp.Y+sz.Y/2
+            local hw,hh=sz.X/2,sz.Y/2
+            for i=1,SEG do
+                local a=dragonAngle-(i-1)*GAP
+                local x,y=orbit(a,ox,oy,hw,hh)
+                local x2,y2=orbit(a+0.02,ox,oy,hw,hh)
+                local seg=segs[i]
+                seg.Position=UDim2.fromOffset(x,y)
+                seg.Rotation=math.deg(math.atan(y2-y,x2-x))
+            end
         end)
         D.gui.Destroying:Connect(function() pcall(function() hb:Disconnect() end) end)
     end

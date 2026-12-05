@@ -3,7 +3,12 @@
 -- top-to-bottom and supports post-run UI assertions.
 local function C3(r, g, b) return { R = (r or 0) / 255, G = (g or 0) / 255, B = (b or 0) / 255 } end
 Color3 = { fromRGB = C3, new = C3, fromHex = function() return C3(0, 0, 0) end }
-UDim2 = { new = function() return {} end, fromScale = function() return {} end, fromOffset = function() return {} end }
+local function __udim2(xs, xo, ys, yo) return { X = { Scale = xs or 0, Offset = xo or 0 }, Y = { Scale = ys or 0, Offset = yo or 0 } } end
+UDim2 = {
+    new = function(a, b, c, d) return __udim2(a, b, c, d) end,
+    fromScale = function(x, y) return __udim2(x or 0, 0, y or 0, 0) end,
+    fromOffset = function(x, y) return __udim2(0, x or 0, 0, y or 0) end,
+}
 UDim = { new = function() return {} end }
 Vector2 = { new = function(x, y) return { X = x or 0, Y = y or 0 } end }
 Vector3 = { new = function(x, y, z) return { X = x or 0, Y = y or 0, Z = z or 0, Magnitude = 0 } end }
