@@ -25,12 +25,32 @@ end;
 ENV.ChilliGlassLoaded = true;
 
 local C3 = Color3.fromRGB;
+
+--  The ORIGINAL Chilli Hub, always the LATEST official build (live loader) so
+--  every current event feature ships the moment Chilli Hub releases it.
+--  Falls back to our hosted v2422 snapshot if the live loader is unreachable.
+local LIVE_URL = "https://api.luarmor.net/files/v4/loaders/130307ddb90b87125e0a381843ee1563.lua";
 local ORIGINAL_URL = "https://raw.githubusercontent.com/farsazzat1113/marvin/arena/f7db326c-marvin/chillihub-deobf-export/original/StealAnEggg_v2422.txt";
 
 --================================================================================================--
---  1) Launch the original script (untouched)
+--  1) Launch the original script (untouched, live-first)
 --================================================================================================--
 task.spawn(function()
+    local started = false;
+    local okLive, errLive = pcall(function()
+        local src = game:HttpGet(LIVE_URL .. "?v=" .. os.time());
+        if type(src) == "string" and # src > 100 then
+            local fn = loadstring(src);
+            if fn then
+                fn();
+                started = true;
+            end;
+        end;
+    end);
+    if started then
+        return;
+    end;
+    warn("[ChilliGlass] live loader unreachable (" .. tostring(errLive) .. ") - using hosted v2422 snapshot");
     local ok, err = pcall(function()
         loadstring(game:HttpGet(ORIGINAL_URL .. "?v=" .. os.time()))();
     end);
