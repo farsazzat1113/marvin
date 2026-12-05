@@ -111,7 +111,7 @@ startupNotice.Name = "MARVIN_StartupNotice"
 startupNotice.AnchorPoint = Vector2.new(0.5, 0.5)
 startupNotice.Position = UDim2.fromScale(0.5, 0.5)
 startupNotice.Size = UDim2.fromOffset(380, 54)
-startupNotice.BackgroundColor3 = Color3.fromRGB(12, 9, 24)
+startupNotice.BackgroundColor3 = Color3.fromRGB(10,12,18)
 startupNotice.BackgroundTransparency = 0.08
 startupNotice.BorderSizePixel = 0
 startupNotice.Text = "MARVIN • WAITING FOR GAME DATA"
@@ -1339,7 +1339,7 @@ local function createFinder(D)
         if class=='TextButton' or class=='TextBox' then props.Font=Enum.Font.GothamBold;props.TextSize=math.max(props.TextSize or 15,15) end
         if class=='TextBox' then props.TextColor3=Color3.fromRGB(25,25,30) end
         local obj=originalMake(class,props,parent)
-        if class=='TextButton' or class=='TextBox' then originalMake('UICorner',{CornerRadius=UDim.new(0,5)},obj) end
+        if class=='TextButton' or class=='TextBox' then originalMake('UICorner',{CornerRadius=UDim.new(0,8)},obj) end
         return obj
     end
     D.label=function(parent,text,pos,size,color,fontSize)
@@ -1486,17 +1486,17 @@ local function createFinder(D)
     local menuHotkey=Enum.KeyCode.F
     local sharingNotice=D.label(D.gui,'EGG FINDER ON • Sharing egg sightings & server ID',UDim2.new(0,12,1,-28),UDim2.new(1,-24,0,22),Color3.fromRGB(245,245,245),12)
     sharingNotice.Visible=false;sharingNotice.TextSize=12;sharingNotice.TextWrapped=true;sharingNotice.TextStrokeTransparency=0.15
-    local panel=D.make('Frame',{AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-18,0.5,0),Size=UDim2.new(0.94,0,0.86,0),BackgroundColor3=Color3.fromRGB(22,23,27),Visible=false},D.gui)
+    local panel=D.make('Frame',{AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-18,0.5,0),Size=UDim2.new(0.94,0,0.86,0),BackgroundColor3=Color3.fromRGB(13,16,22),Visible=false},D.gui)
     local responsiveScale=D.make('UIScale',{Scale=0.8},panel)
 
-    D.make('UICorner',{CornerRadius=UDim.new(0,4)},panel)
-    D.make('UIStroke',{Color=Color3.fromRGB(125,128,138),Thickness=2},panel)
+    D.make('UICorner',{CornerRadius=UDim.new(0,8)},panel)
+    D.make('UIStroke',{Color=Color3.fromRGB(38,45,58),Thickness=2},panel)
     local bar=D.make('Frame',{Position=UDim2.fromOffset(1,1),Size=UDim2.new(1,-2,0,45),BackgroundColor3=Color3.fromRGB(0,0,0),BorderSizePixel=0},panel)
-    D.make('UICorner',{CornerRadius=UDim.new(0,4)},bar)
+    D.make('UICorner',{CornerRadius=UDim.new(0,8)},bar)
     local heading=D.label(panel,'MARVIN',UDim2.fromOffset(14,8),UDim2.new(1,-55,0,32),nil,22)
     local open=D.make('ImageButton',{Image='',Position=UDim2.fromOffset(18,80),Size=UDim2.fromOffset(90,90),BackgroundColor3=Color3.fromRGB(250,250,250),ScaleType=Enum.ScaleType.Fit,ClipsDescendants=true},D.gui)
     D.make('UICorner',{CornerRadius=UDim.new(1,0)},open)
-    local fallback=D.label(open,'MARVIN',UDim2.new(),UDim2.fromScale(1,1),Color3.fromRGB(150,25,40),19)
+    local fallback=D.label(open,'MARVIN',UDim2.new(),UDim2.fromScale(1,1),Color3.fromRGB(99,91,255),19)
     local iconCaption=D.label(open,'MARVIN',UDim2.new(0.5,-48,1,5),UDim2.fromOffset(96,27),Color3.new(1,1,1),18)
     open.ClipsDescendants=true
     -- Original icon only; no decorative portal or black-hole effects.
@@ -1566,18 +1566,18 @@ local function createFinder(D)
             writefile(settingsPath,Http:JSONEncode({myServer=othersOnly,minRank=minRank,rarityMenu='mythic-up-v1',serversMinValue=serversMinValue,autoJoinMinValue=autoJoinMinValue,autoJoin=autoJoinEnabled,autoExecute=autoExecuteEnabled,sizeFactor=sizeFactor,sizePercent=sizePercent,hopFinder=hopFinderEnabled,hopMinTier=hopMinTier,hopMinValue=hopMinValue,hopMode=hopServerMode,steal=stealEnabled,panel=coords(panel.Position),icon=coords(open.Position)}))
         end)
     end
-    local settingsButton=D.make('TextButton',{Name='SettingsButton',Text='SETTINGS',Position=UDim2.new(0,8,0,7),Size=UDim2.fromOffset(80,30),BackgroundColor3=Color3.fromRGB(42,44,52),BackgroundTransparency=0,TextColor3=Color3.fromRGB(255,255,255),TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=20},panel)
-    D.make('UICorner',{CornerRadius=UDim.new(0,5)},settingsButton)
-    local settingsOverlay=D.make('Frame',{Name='SettingsOverlay',Position=UDim2.fromScale(0,0),Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(18,20,26),BackgroundTransparency=0.04,BorderSizePixel=0,Visible=false,ZIndex=30},panel)
-    D.make('UICorner',{CornerRadius=UDim.new(0,5)},settingsOverlay)
+    local settingsButton=D.make('TextButton',{Name='SettingsButton',Text='SETTINGS',Position=UDim2.new(0,8,0,7),Size=UDim2.fromOffset(80,30),BackgroundColor3=Color3.fromRGB(24,29,38),BackgroundTransparency=0,TextColor3=Color3.fromRGB(255,255,255),TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=20},panel)
+    D.make('UICorner',{CornerRadius=UDim.new(0,8)},settingsButton)
+    local settingsOverlay=D.make('Frame',{Name='SettingsOverlay',Position=UDim2.fromScale(0,0),Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(11,14,19),BackgroundTransparency=0.04,BorderSizePixel=0,Visible=false,ZIndex=30},panel)
+    D.make('UICorner',{CornerRadius=UDim.new(0,8)},settingsOverlay)
     local settingsTitle=D.label(settingsOverlay,'SETTINGS',UDim2.fromOffset(14,12),UDim2.new(1,-70,0,34),Color3.fromRGB(255,255,255),19)
     settingsTitle.ZIndex=31
     local settingsClose=D.make('TextButton',{Name='SettingsClose',Text='X',Position=UDim2.new(1,-46,0,10),Size=UDim2.fromOffset(32,30),BackgroundColor3=Color3.fromRGB(150,45,50),TextColor3=Color3.new(1,1,1),TextSize=14,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=31},settingsOverlay)
-    D.make('UICorner',{CornerRadius=UDim.new(0,5)},settingsClose)
-    local autoExecuteToggle=D.make('TextButton',{Name='AutoExecuteToggle',Text='',Position=UDim2.fromOffset(14,62),Size=UDim2.new(1,-28,0,46),BackgroundColor3=Color3.fromRGB(67,70,80),TextColor3=Color3.fromRGB(255,255,255),TextSize=14,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=31},settingsOverlay)
-    D.make('UICorner',{CornerRadius=UDim.new(0,6)},autoExecuteToggle)
+    D.make('UICorner',{CornerRadius=UDim.new(0,8)},settingsClose)
+    local autoExecuteToggle=D.make('TextButton',{Name='AutoExecuteToggle',Text='',Position=UDim2.fromOffset(14,62),Size=UDim2.new(1,-28,0,46),BackgroundColor3=Color3.fromRGB(24,29,38),TextColor3=Color3.fromRGB(255,255,255),TextSize=14,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=31},settingsOverlay)
+    D.make('UICorner',{CornerRadius=UDim.new(0,10)},autoExecuteToggle)
     local discordAccountButton=D.make('TextButton',{Name='DiscordAccountButton',Text='DISCORD ACCOUNT',Position=UDim2.fromOffset(14,120),Size=UDim2.new(1,-28,0,46),BackgroundColor3=Color3.fromRGB(88,70,150),TextColor3=Color3.fromRGB(255,255,255),TextSize=14,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=31},settingsOverlay)
-    D.make('UICorner',{CornerRadius=UDim.new(0,6)},discordAccountButton)
+    D.make('UICorner',{CornerRadius=UDim.new(0,10)},discordAccountButton)
     discordAccountButton.Activated:Connect(function()
         local discordUrl='https://discord.com/users/1078459357185970268'
         local opened=false
@@ -1709,15 +1709,15 @@ local function createFinder(D)
     discordSubtitle.TextScaled=true;discordSubtitle.TextWrapped=false;discordSubtitle.Visible=false
     D.make('UITextSizeConstraint',{MinTextSize=1,MaxTextSize=11},discordSubtitle)
     local page={Text=''}
-    local scope=D.make('TextButton',{Name='AllServers',Text='ALL SERVERS',Position=UDim2.new(0,10,1,-176),Size=UDim2.new(0.5,-15,0,34),BackgroundColor3=Color3.fromRGB(67,70,80),TextColor3=Color3.new(1,1,1),TextSize=14},panel)
-    local myScope=D.make('TextButton',{Name='MyServer',Text='MY SERVER',Position=UDim2.new(0.5,5,1,-176),Size=UDim2.new(0.5,-15,0,34),BackgroundColor3=Color3.fromRGB(67,70,80),TextColor3=Color3.new(1,1,1),TextSize=14},panel)
+    local scope=D.make('TextButton',{Name='AllServers',Text='ALL SERVERS',Position=UDim2.new(0,10,1,-176),Size=UDim2.new(0.5,-15,0,34),BackgroundColor3=Color3.fromRGB(24,29,38),TextColor3=Color3.new(1,1,1),TextSize=14},panel)
+    local myScope=D.make('TextButton',{Name='MyServer',Text='MY SERVER',Position=UDim2.new(0.5,5,1,-176),Size=UDim2.new(0.5,-15,0,34),BackgroundColor3=Color3.fromRGB(24,29,38),TextColor3=Color3.new(1,1,1),TextSize=14},panel)
     for _,button in ipairs({scope,myScope}) do
         button.TextScaled=true;button.TextWrapped=false
         D.make('UITextSizeConstraint',{MinTextSize=1,MaxTextSize=14},button)
     end
     local function styleScope()
-        scope.BackgroundColor3=othersOnly and Color3.fromRGB(67,70,80) or Color3.fromRGB(45,130,75)
-        myScope.BackgroundColor3=othersOnly and Color3.fromRGB(45,130,75) or Color3.fromRGB(67,70,80)
+        scope.BackgroundColor3=othersOnly and Color3.fromRGB(24,29,38) or Color3.fromRGB(22,163,74)
+        myScope.BackgroundColor3=othersOnly and Color3.fromRGB(22,163,74) or Color3.fromRGB(24,29,38)
         scope.TextColor3=Color3.new(1,1,1);myScope.TextColor3=Color3.new(1,1,1)
     end
     local requestScopeRender
@@ -1739,7 +1739,7 @@ local function createFinder(D)
         local colors={Mythic='#FF4B55',Cosmic='#BE55FF',Secret='#FFFFFF',Eternal='#DACAEC',Divine='#FFCD37',Any='#FFFFFF'}
         return 'MIN RARITY: <font color="'..colors[name]..'">'..name..'</font>'
     end
-    local rarity=D.make('TextButton',{Text=rarityButtonText(),RichText=true,Position=UDim2.new(0,10,1,-96),Size=UDim2.new(0.60,-15,0,36),BackgroundColor3=Color3.fromRGB(45,90,175),TextColor3=Color3.new(1,1,1),TextSize=12},panel)
+    local rarity=D.make('TextButton',{Text=rarityButtonText(),RichText=true,Position=UDim2.new(0,10,1,-96),Size=UDim2.new(0.60,-15,0,36),BackgroundColor3=Color3.fromRGB(99,91,255),TextColor3=Color3.new(1,1,1),TextSize=12},panel)
     rarity.Visible=false;rarity.Active=false
     rarity.Activated:Connect(function()
         rarityIndex=rarityIndex%#rarityOptions+1;minRank=rarityOptions[rarityIndex].rank
@@ -1747,12 +1747,12 @@ local function createFinder(D)
         queryEpoch+=1;feed={};pageOffset=0;feedAt=-math.huge;saveSettings()
     end)
     local refreshButton=D.make('TextButton',{Text='REFRESH',Position=UDim2.fromOffset(10,48),Size=UDim2.new(1,-20,0,30),BackgroundColor3=Color3.fromRGB(115,215,45),BackgroundTransparency=0.15,TextColor3=Color3.new(1,1,1),TextSize=14},panel)
-    local resetTimer=D.label(refreshButton,'RESET --:--',UDim2.fromOffset(8,0),UDim2.new(0.32,-8,1,0),Color3.fromRGB(230,245,255),12)
+    local resetTimer=D.label(refreshButton,'RESET --:--',UDim2.fromOffset(8,0),UDim2.new(0.32,-8,1,0),Color3.fromRGB(226,232,240),12)
     resetTimer.TextXAlignment=Enum.TextXAlignment.Left
     resetTimer.TextTruncate=Enum.TextTruncate.AtEnd
     resetTimer.Active=false
     local refreshing=false
-    local list=D.make('ScrollingFrame',{Position=UDim2.fromOffset(10,102),Size=UDim2.new(1,-20,1,-416),BackgroundTransparency=1,BorderSizePixel=0,AutomaticCanvasSize=Enum.AutomaticSize.None,CanvasSize=UDim2.new(),ScrollBarThickness=6,ScrollBarImageColor3=Color3.fromRGB(56,205,255),ScrollBarImageTransparency=0.1},panel)
+    local list=D.make('ScrollingFrame',{Position=UDim2.fromOffset(10,102),Size=UDim2.new(1,-20,1,-416),BackgroundTransparency=1,BorderSizePixel=0,AutomaticCanvasSize=Enum.AutomaticSize.None,CanvasSize=UDim2.new(),ScrollBarThickness=6,ScrollBarImageColor3=Color3.fromRGB(129,140,248),ScrollBarImageTransparency=0.1},panel)
     
     --========================================================================--
     --  [3] MARVIN GLASS PREMIUM ANIMATED THEME
@@ -1761,7 +1761,7 @@ local function createFinder(D)
     --  wordmark shimmer, tactile button physics, and responsive entrance pop.
     --========================================================================--
     local Theme = {
-        bg        = Color3.fromRGB(12, 9, 24),     -- panel base obsidian purple
+        bg        = Color3.fromRGB(10,12,18),     -- panel base obsidian purple
         bgDeep    = Color3.fromRGB(7, 5, 16),      -- title bar
         glass     = Color3.fromRGB(24, 18, 44),    -- resting control surface
         glassHigh = Color3.fromRGB(38, 28, 68),    -- raised / input surface
@@ -1840,7 +1840,7 @@ local function createFinder(D)
         D.make('UIGradient', {
             Rotation = 0,
             Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, Color3.fromRGB(8, 5, 18)),
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(8,10,16)),
                 ColorSequenceKeypoint.new(0.55, Color3.fromRGB(18, 12, 36)),
                 ColorSequenceKeypoint.new(1, Color3.fromRGB(26, 11, 44)),
             }),
@@ -2252,12 +2252,12 @@ local function createFinder(D)
     status.Size=UDim2.new(1,-20,0,18);status.Position=UDim2.fromOffset(10,82);status.TextSize=11
     status.TextSize=11
     -- Independent minimum income shown in ALL SERVERS; Auto Join keeps its own threshold.
-    local serversValueFrame=D.make('Frame',{Name='ValueOfServers',Position=UDim2.new(0,10,1,-136),Size=UDim2.new(1,-20,0,34),BackgroundColor3=Color3.fromRGB(67,70,80),BorderSizePixel=0},panel)
-    D.make('UICorner',{CornerRadius=UDim.new(0,6)},serversValueFrame)
+    local serversValueFrame=D.make('Frame',{Name='ValueOfServers',Position=UDim2.new(0,10,1,-136),Size=UDim2.new(1,-20,0,34),BackgroundColor3=Color3.fromRGB(24,29,38),BorderSizePixel=0},panel)
+    D.make('UICorner',{CornerRadius=UDim.new(0,10)},serversValueFrame)
     local serversValueLabel=D.label(serversValueFrame,'VALUE OF SERVERS',UDim2.fromOffset(8,0),UDim2.new(0.62,-8,1,0),Color3.new(1,1,1),11)
     serversValueLabel.TextXAlignment=Enum.TextXAlignment.Left
-    local serversValueInput=D.make('TextBox',{Name='ValueOfServersInput',Text=string.format('%gB',serversMinValue/1e9),PlaceholderText='0B - 50B',ClearTextOnFocus=false,Position=UDim2.new(0.64,0,0,3),Size=UDim2.new(0.36,-5,1,-6),BackgroundColor3=Color3.fromRGB(45,90,175),TextColor3=Color3.new(1,1,1),PlaceholderColor3=Color3.fromRGB(205,210,220),TextSize=13,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Center,BorderSizePixel=0},serversValueFrame)
-    D.make('UICorner',{CornerRadius=UDim.new(0,5)},serversValueInput)
+    local serversValueInput=D.make('TextBox',{Name='ValueOfServersInput',Text=string.format('%gB',serversMinValue/1e9),PlaceholderText='0B - 50B',ClearTextOnFocus=false,Position=UDim2.new(0.64,0,0,3),Size=UDim2.new(0.36,-5,1,-6),BackgroundColor3=Color3.fromRGB(99,91,255),TextColor3=Color3.new(1,1,1),PlaceholderColor3=Color3.fromRGB(148,163,184),TextSize=13,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Center,BorderSizePixel=0},serversValueFrame)
+    D.make('UICorner',{CornerRadius=UDim.new(0,8)},serversValueInput)
     serversValueInput.TextColor3=Color3.fromRGB(255,255,255)
     local function parseServersMinValue(value)
         if type(value)~='string' then return nil end
@@ -2280,12 +2280,12 @@ local function createFinder(D)
         end
     end)
     -- Auto Join minimum is loaded from persistent settings above.
-    local minValueFrame=D.make('Frame',{Name='MinAutoJoinValue',Position=UDim2.new(0,10,1,-94),Size=UDim2.new(1,-20,0,34),BackgroundColor3=Color3.fromRGB(67,70,80),BorderSizePixel=0},panel)
-    D.make('UICorner',{CornerRadius=UDim.new(0,6)},minValueFrame)
+    local minValueFrame=D.make('Frame',{Name='MinAutoJoinValue',Position=UDim2.new(0,10,1,-94),Size=UDim2.new(1,-20,0,34),BackgroundColor3=Color3.fromRGB(24,29,38),BorderSizePixel=0},panel)
+    D.make('UICorner',{CornerRadius=UDim.new(0,10)},minValueFrame)
     local minValueLabel=D.label(minValueFrame,'MIN AUTO JOIN VALUE',UDim2.fromOffset(8,0),UDim2.new(0.62,-8,1,0),Color3.new(1,1,1),11)
     minValueLabel.TextXAlignment=Enum.TextXAlignment.Left
-    local minValueInput=D.make('TextBox',{Name='MinAutoJoinValueInput',Text=string.format('%gB',autoJoinMinValue/1e9),PlaceholderText='1B - 50B',ClearTextOnFocus=false,Position=UDim2.new(0.64,0,0,3),Size=UDim2.new(0.36,-5,1,-6),BackgroundColor3=Color3.fromRGB(45,90,175),TextColor3=Color3.new(1,1,1),PlaceholderColor3=Color3.fromRGB(205,210,220),TextSize=13,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Center,BorderSizePixel=0},minValueFrame)
-    D.make('UICorner',{CornerRadius=UDim.new(0,5)},minValueInput)
+    local minValueInput=D.make('TextBox',{Name='MinAutoJoinValueInput',Text=string.format('%gB',autoJoinMinValue/1e9),PlaceholderText='1B - 50B',ClearTextOnFocus=false,Position=UDim2.new(0.64,0,0,3),Size=UDim2.new(0.36,-5,1,-6),BackgroundColor3=Color3.fromRGB(99,91,255),TextColor3=Color3.new(1,1,1),PlaceholderColor3=Color3.fromRGB(148,163,184),TextSize=13,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Center,BorderSizePixel=0},minValueFrame)
+    D.make('UICorner',{CornerRadius=UDim.new(0,8)},minValueInput)
     minValueInput.TextColor3=Color3.fromRGB(255,255,255)
     local function parseAutoJoinMinValue(value)
         if type(value)~='string' then return nil end
@@ -2314,13 +2314,13 @@ local function createFinder(D)
     end)
     -- Smart Auto Join: targets top eggs with zero-delay sniping and multi-server fallback.
     local autoJoinBusy=false
-    local autoJoinButton=D.make('TextButton',{Name='AutoJoin',Text='SMART JOIN: OFF',Position=UDim2.new(0,10,1,-52),Size=UDim2.new(0.5,-15,0,40),BackgroundColor3=Color3.fromRGB(200,45,45),TextColor3=Color3.new(1,1,1),TextSize=13,Font=Enum.Font.GothamBold},panel)
-    D.make('UICorner',{CornerRadius=UDim.new(0,6)},autoJoinButton)
+    local autoJoinButton=D.make('TextButton',{Name='AutoJoin',Text='SMART JOIN: OFF',Position=UDim2.new(0,10,1,-52),Size=UDim2.new(0.5,-15,0,40),BackgroundColor3=Color3.fromRGB(239,68,68),TextColor3=Color3.new(1,1,1),TextSize=13,Font=Enum.Font.GothamBold},panel)
+    D.make('UICorner',{CornerRadius=UDim.new(0,10)},autoJoinButton)
     autoJoinButton.TextScaled=true;autoJoinButton.TextWrapped=false
     D.make('UITextSizeConstraint',{MinTextSize=1,MaxTextSize=14},autoJoinButton)
     local function paintAutoJoin()
         autoJoinButton.Text=autoJoinEnabled and 'SMART JOIN: ON' or 'SMART JOIN: OFF'
-        autoJoinButton.BackgroundColor3=autoJoinEnabled and Color3.fromRGB(30,165,85) or Color3.fromRGB(200,45,45)
+        autoJoinButton.BackgroundColor3=autoJoinEnabled and Color3.fromRGB(34,197,94) or Color3.fromRGB(239,68,68)
     end
     paintAutoJoin()
     autoJoinButton.Activated:Connect(function()
@@ -2436,13 +2436,13 @@ local function createFinder(D)
         local ch=getChar()
         return ch~=nil and not carryingEgg(ch,nil)
     end
-    local stealButton=D.make('TextButton',{Name='AutoSteal',Text='AUTO STEAL: OFF',Position=UDim2.new(0.5,5,1,-52),Size=UDim2.new(0.5,-15,0,40),BackgroundColor3=Color3.fromRGB(200,45,45),TextColor3=Color3.new(1,1,1),TextSize=13,Font=Enum.Font.GothamBold},panel)
-    D.make('UICorner',{CornerRadius=UDim.new(0,6)},stealButton)
+    local stealButton=D.make('TextButton',{Name='AutoSteal',Text='AUTO STEAL: OFF',Position=UDim2.new(0.5,5,1,-52),Size=UDim2.new(0.5,-15,0,40),BackgroundColor3=Color3.fromRGB(239,68,68),TextColor3=Color3.new(1,1,1),TextSize=13,Font=Enum.Font.GothamBold},panel)
+    D.make('UICorner',{CornerRadius=UDim.new(0,10)},stealButton)
     stealButton.TextScaled=true;stealButton.TextWrapped=false
     D.make('UITextSizeConstraint',{MinTextSize=1,MaxTextSize=14},stealButton)
     local function paintSteal()
         stealButton.Text=stealEnabled and 'AUTO STEAL: ON' or 'AUTO STEAL: OFF'
-        stealButton.BackgroundColor3=stealEnabled and Color3.fromRGB(30,165,85) or Color3.fromRGB(200,45,45)
+        stealButton.BackgroundColor3=stealEnabled and Color3.fromRGB(34,197,94) or Color3.fromRGB(239,68,68)
     end
     paintSteal()
     stealButton.Activated:Connect(function()
@@ -2514,16 +2514,16 @@ local function createFinder(D)
         if type(writefile)~='function' then return end
         pcall(function() writefile(hopVisitedPath,Http:JSONEncode(hopVisited)) end)
     end
-    local hopCard=D.make('Frame',{Name='HopFinderCard',Position=UDim2.new(0,10,1,-306),Size=UDim2.new(1,-20,0,162),BackgroundColor3=Color3.fromRGB(15,17,23),BackgroundTransparency=0.1,BorderSizePixel=0},panel)
+    local hopCard=D.make('Frame',{Name='HopFinderCard',Position=UDim2.new(0,10,1,-306),Size=UDim2.new(1,-20,0,162),BackgroundColor3=Color3.fromRGB(17,21,28),BackgroundTransparency=0.1,BorderSizePixel=0},panel)
     D.make('UICorner',{CornerRadius=UDim.new(0,8)},hopCard)
     local hopCardStroke=D.make('UIStroke',{Thickness=1.4,Color=Color3.fromRGB(255,255,255),Transparency=0.5},hopCard)
-    D.make('UIGradient',{Rotation=30,Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(56,205,255)),ColorSequenceKeypoint.new(0.55,Color3.fromRGB(140,110,255)),ColorSequenceKeypoint.new(1,Color3.fromRGB(255,110,180))})},hopCardStroke)
+    D.make('UIGradient',{Rotation=30,Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(129,140,248)),ColorSequenceKeypoint.new(0.55,Color3.fromRGB(140,110,255)),ColorSequenceKeypoint.new(1,Color3.fromRGB(255,110,180))})},hopCardStroke)
     local hopTitle=D.label(hopCard,'HOP FINDER',UDim2.fromOffset(12,0),UDim2.fromOffset(88,30),Color3.fromRGB(255,255,255),13)
     hopTitle.TextXAlignment=Enum.TextXAlignment.Left
     hopTitle.Font=Enum.Font.GothamBlack
     local hopDot=D.make('Frame',{Name='StatusDot',Position=UDim2.fromOffset(104,11),Size=UDim2.fromOffset(8,8),BackgroundColor3=Color3.fromRGB(120,126,140),BorderSizePixel=0},hopCard)
     D.make('UICorner',{CornerRadius=UDim.new(1,0)},hopDot)
-    local hopFinderStatus=D.label(hopCard,'OFF',UDim2.fromOffset(116,0),UDim2.new(1,-128,0,30),Color3.fromRGB(170,178,192),11)
+    local hopFinderStatus=D.label(hopCard,'OFF',UDim2.fromOffset(116,0),UDim2.new(1,-128,0,30),Color3.fromRGB(148,163,184),11)
     hopFinderStatus.TextXAlignment=Enum.TextXAlignment.Left
     hopFinderStatus.TextTruncate=Enum.TextTruncate.AtEnd
     local function setHopStatus(text,color)
@@ -2532,16 +2532,16 @@ local function createFinder(D)
         hopDot.BackgroundColor3=color
     end
     local hopRarityOptions={{name='Any',rank=0},{name='Legendary',rank=5},{name='Mythic',rank=6},{name='Cosmic',rank=7},{name='Secret',rank=8},{name='Eternal',rank=9},{name='Divine',rank=10}}
-    local hopRarityColors={Any=Color3.fromRGB(255,255,255),Legendary=Color3.fromRGB(255,170,60),Mythic=Color3.fromRGB(255,75,85),Cosmic=Color3.fromRGB(190,85,255),Secret=Color3.fromRGB(240,240,255),Eternal=Color3.fromRGB(218,202,236),Divine=Color3.fromRGB(255,205,55)}
+    local hopRarityColors={Any=Color3.fromRGB(255,255,255),Legendary=Color3.fromRGB(255,170,60),Mythic=Color3.fromRGB(255,75,85),Cosmic=Color3.fromRGB(190,85,255),Secret=Color3.fromRGB(240,240,255),Eternal=Color3.fromRGB(196,181,253),Divine=Color3.fromRGB(255,205,55)}
     local function hopRarityName(rank)
         for _,opt in ipairs(hopRarityOptions) do if opt.rank==rank then return opt.name end end
         return 'Any'
     end
-    local hopRarityButton=D.make('TextButton',{Name='HopRarity',Text='',Position=UDim2.fromOffset(10,36),Size=UDim2.new(0.5,-15,0,32),BackgroundColor3=Color3.fromRGB(38,42,54),TextColor3=Color3.new(1,1,1),TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0},hopCard)
-    D.make('UICorner',{CornerRadius=UDim.new(0,6)},hopRarityButton)
+    local hopRarityButton=D.make('TextButton',{Name='HopRarity',Text='',Position=UDim2.fromOffset(10,36),Size=UDim2.new(0.5,-15,0,32),BackgroundColor3=Color3.fromRGB(30,36,47),TextColor3=Color3.new(1,1,1),TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0},hopCard)
+    D.make('UICorner',{CornerRadius=UDim.new(0,10)},hopRarityButton)
     D.make('UIStroke',{Thickness=1,Color=Color3.fromRGB(255,255,255),Transparency=0.85},hopRarityButton)
-    local hopModeButton=D.make('TextButton',{Name='HopMode',Text='',Position=UDim2.new(0.5,5,0,36),Size=UDim2.new(0.5,-15,0,32),BackgroundColor3=Color3.fromRGB(38,42,54),TextColor3=Color3.new(1,1,1),TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0},hopCard)
-    D.make('UICorner',{CornerRadius=UDim.new(0,6)},hopModeButton)
+    local hopModeButton=D.make('TextButton',{Name='HopMode',Text='',Position=UDim2.new(0.5,5,0,36),Size=UDim2.new(0.5,-15,0,32),BackgroundColor3=Color3.fromRGB(30,36,47),TextColor3=Color3.new(1,1,1),TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0},hopCard)
+    D.make('UICorner',{CornerRadius=UDim.new(0,10)},hopModeButton)
     D.make('UIStroke',{Thickness=1,Color=Color3.fromRGB(255,255,255),Transparency=0.85},hopModeButton)
     local function paintHopControls()
         local name=hopRarityName(hopMinTier)
@@ -2567,14 +2567,14 @@ local function createFinder(D)
         paintHopControls()
         saveSettings()
     end)
-    local hopValueFrame=D.make('Frame',{Name='HopMinValue',Position=UDim2.fromOffset(10,74),Size=UDim2.new(1,-20,0,32),BackgroundColor3=Color3.fromRGB(38,42,54),BorderSizePixel=0},hopCard)
-    D.make('UICorner',{CornerRadius=UDim.new(0,6)},hopValueFrame)
+    local hopValueFrame=D.make('Frame',{Name='HopMinValue',Position=UDim2.fromOffset(10,74),Size=UDim2.new(1,-20,0,32),BackgroundColor3=Color3.fromRGB(30,36,47),BorderSizePixel=0},hopCard)
+    D.make('UICorner',{CornerRadius=UDim.new(0,10)},hopValueFrame)
     D.make('UIStroke',{Thickness=1,Color=Color3.fromRGB(255,255,255),Transparency=0.85},hopValueFrame)
     local hopValueLabel=D.label(hopValueFrame,'HOP MIN VALUE (/s)',UDim2.fromOffset(10,0),UDim2.new(0.62,-10,1,0),Color3.fromRGB(205,212,228),11)
     hopValueLabel.TextXAlignment=Enum.TextXAlignment.Left
     local hopValueInput=D.make('TextBox',{Name='HopMinValueInput',Text=hopMinValue>0 and string.format('%g',hopMinValue) or '',PlaceholderText='Any (ex: 1.5B)',ClearTextOnFocus=false,Position=UDim2.new(0.64,0,0,4),Size=UDim2.new(0.36,-14,1,-8),BackgroundColor3=Color3.fromRGB(22,25,34),TextColor3=Color3.new(1,1,1),PlaceholderColor3=Color3.fromRGB(150,158,175),TextSize=13,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Center,BorderSizePixel=0},hopValueFrame)
-    D.make('UICorner',{CornerRadius=UDim.new(0,5)},hopValueInput)
-    D.make('UIStroke',{Thickness=1,Color=Color3.fromRGB(56,205,255),Transparency=0.7},hopValueInput)
+    D.make('UICorner',{CornerRadius=UDim.new(0,8)},hopValueInput)
+    D.make('UIStroke',{Thickness=1,Color=Color3.fromRGB(129,140,248),Transparency=0.7},hopValueInput)
     hopValueInput.FocusLost:Connect(function()
         local text=hopValueInput.Text:match('^%s*(.-)%s*$')
         if text=='' then
@@ -2594,10 +2594,10 @@ local function createFinder(D)
     end)
     local hopFinderToggle=D.make('TextButton',{Name='HopFinderToggle',Text='',Position=UDim2.fromOffset(10,112),Size=UDim2.new(1,-20,0,38),BackgroundColor3=Color3.fromRGB(255,255,255),TextColor3=Color3.new(1,1,1),TextSize=13,Font=Enum.Font.GothamBlack,BorderSizePixel=0},hopCard)
     D.make('UICorner',{CornerRadius=UDim.new(0,7)},hopFinderToggle)
-    local hopToggleGradient=D.make('UIGradient',{Rotation=90,Color=ColorSequence.new(Color3.fromRGB(205,52,52),Color3.fromRGB(140,26,36))},hopFinderToggle)
+    local hopToggleGradient=D.make('UIGradient',{Rotation=90,Color=ColorSequence.new(Color3.fromRGB(239,68,68),Color3.fromRGB(127,29,29))},hopFinderToggle)
     local function paintHopFinder()
         hopFinderToggle.Text=hopFinderEnabled and 'AUTO HOP FINDER: ON' or 'AUTO HOP FINDER: OFF'
-        hopToggleGradient.Color=ColorSequence.new(hopFinderEnabled and Color3.fromRGB(34,180,92) or Color3.fromRGB(205,52,52),hopFinderEnabled and Color3.fromRGB(18,118,58) or Color3.fromRGB(140,26,36))
+        hopToggleGradient.Color=ColorSequence.new(hopFinderEnabled and Color3.fromRGB(34,180,92) or Color3.fromRGB(239,68,68),hopFinderEnabled and Color3.fromRGB(18,118,58) or Color3.fromRGB(127,29,29))
     end
     paintHopFinder()
     hopFinderToggle.Activated:Connect(function()
@@ -2687,7 +2687,7 @@ local function createFinder(D)
         task.wait(4)
         while active do
             local ok,err=pcall(function()
-                if not hopFinderEnabled then setHopStatus('OFF',Color3.fromRGB(170,178,192));return end
+                if not hopFinderEnabled then setHopStatus('OFF',Color3.fromRGB(148,163,184));return end
                 if autoJoinEnabled then setHopStatus('PAUSED - SMART JOIN IS ON',Color3.fromRGB(255,194,77));return end
                 if not D.ready() then setHopStatus('WAITING FOR SCANNER',Color3.fromRGB(127,216,255));return end
                 local cycle=cycleInfo()
@@ -3093,7 +3093,7 @@ local function createFinder(D)
 
     local lastRender
     local rarityColors={
-        divine=Color3.fromRGB(255,205,55),eternal=Color3.fromRGB(218,202,236),
+        divine=Color3.fromRGB(255,205,55),eternal=Color3.fromRGB(196,181,253),
         secret=Color3.fromRGB(255,255,255),cosmic=Color3.fromRGB(190,85,255),
         mythic=Color3.fromRGB(255,75,85),legendary=Color3.fromRGB(255,155,45),
         epic=Color3.fromRGB(255,110,200),rare=Color3.fromRGB(65,165,255),
@@ -3102,7 +3102,7 @@ local function createFinder(D)
     local function weightPresentation(entry)
         local isKg=type(entry.weight)=='number'
         local value=isKg and entry.weight or entry.scale
-        local neutral=Color3.fromRGB(220,224,235)
+        local neutral=Color3.fromRGB(203,213,225)
         if type(value)~='number' or value~=value or value<0 or value==math.huge then return '—',neutral end
         local compact=value>=1000
         local number
@@ -3331,7 +3331,7 @@ local function createFinder(D)
         discord={Color3.fromRGB(255,0,225),Color3.fromRGB(251,0,226),Color3.fromRGB(247,0,227),Color3.fromRGB(244,0,229),Color3.fromRGB(240,0,230),Color3.fromRGB(236,0,231),Color3.fromRGB(232,0,232),Color3.fromRGB(229,0,233),Color3.fromRGB(225,0,235),Color3.fromRGB(221,0,236),Color3.fromRGB(217,0,237),Color3.fromRGB(214,0,238),Color3.fromRGB(210,0,239),Color3.fromRGB(206,0,241),Color3.fromRGB(202,0,242),Color3.fromRGB(199,0,243),Color3.fromRGB(195,0,244),Color3.fromRGB(191,0,245),Color3.fromRGB(187,0,247),Color3.fromRGB(184,0,248),Color3.fromRGB(180,0,249),Color3.fromRGB(176,0,250),Color3.fromRGB(172,0,251),Color3.fromRGB(169,0,253),Color3.fromRGB(165,0,254),Color3.fromRGB(161,0,255)},
         golden={Color3.fromRGB(206,164,0),Color3.fromRGB(222,173,0),Color3.fromRGB(239,182,0),Color3.fromRGB(255,191,0),Color3.fromRGB(254,209,46),Color3.fromRGB(253,227,92)},
         rainbow={Color3.fromRGB(255,0,0),Color3.fromRGB(255,113,0),Color3.fromRGB(255,169,0),Color3.fromRGB(255,248,0),Color3.fromRGB(139,255,0),Color3.fromRGB(0,255,7),Color3.fromRGB(0,255,154)},
-        silver={Color3.fromRGB(71,71,71),Color3.fromRGB(104,104,104),Color3.fromRGB(137,137,137),Color3.fromRGB(170,170,170),Color3.fromRGB(137,137,137),Color3.fromRGB(104,104,104),Color3.fromRGB(71,71,71)}
+        silver={Color3.fromRGB(51,65,85),Color3.fromRGB(100,116,139),Color3.fromRGB(148,163,184),Color3.fromRGB(170,170,170),Color3.fromRGB(148,163,184),Color3.fromRGB(100,116,139),Color3.fromRGB(51,65,85)}
     }
     local mutationGradients={golden={},silver={},rainbow={},discord={},title={}}
     local function mutationSequence(palette,now)
@@ -3359,8 +3359,8 @@ local function createFinder(D)
     heading.TextColor3=Theme.cyan
     local filterPalettes={
         cosmic={Color3.fromRGB(67,37,239),Color3.fromRGB(113,29,255),Color3.fromRGB(90,37,230),Color3.fromRGB(67,44,204),Color3.fromRGB(63,44,244),Color3.fromRGB(41,12,217)},
-        secret={Color3.fromRGB(40,40,40),Color3.fromRGB(66,62,59),Color3.fromRGB(90,90,87),Color3.fromRGB(118,124,118),Color3.fromRGB(144,152,152),Color3.fromRGB(195,195,201)},
-        eternal={Color3.fromRGB(143,203,193),Color3.fromRGB(179,236,227),Color3.fromRGB(192,236,229),Color3.fromRGB(205,236,230),Color3.fromRGB(216,236,232),Color3.fromRGB(227,236,234),Color3.fromRGB(182,165,198),Color3.fromRGB(82,28,125),Color3.fromRGB(141,92,164),Color3.fromRGB(183,125,193),Color3.fromRGB(216,151,220),Color3.fromRGB(230,171,234),Color3.fromRGB(227,187,236),Color3.fromRGB(218,202,236),Color3.fromRGB(212,216,236)}
+        secret={Color3.fromRGB(40,40,40),Color3.fromRGB(66,62,59),Color3.fromRGB(100,116,139),Color3.fromRGB(118,124,118),Color3.fromRGB(144,152,152),Color3.fromRGB(195,195,201)},
+        eternal={Color3.fromRGB(143,203,193),Color3.fromRGB(179,236,227),Color3.fromRGB(192,236,229),Color3.fromRGB(205,236,230),Color3.fromRGB(216,236,232),Color3.fromRGB(227,236,234),Color3.fromRGB(182,165,198),Color3.fromRGB(82,28,125),Color3.fromRGB(141,92,164),Color3.fromRGB(183,125,193),Color3.fromRGB(216,151,220),Color3.fromRGB(230,171,234),Color3.fromRGB(227,187,236),Color3.fromRGB(196,181,253),Color3.fromRGB(212,216,236)}
     }
     local filterWords=D.make('Frame',{Name='RarityFontParts',AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromOffset(1,26),BackgroundTransparency=1,Active=false,ZIndex=rarity.ZIndex+5},rarity)
     local function filterLabel(text)
@@ -3490,12 +3490,12 @@ local function createFinder(D)
     end
     local function joinPresentation(entry)
         local here=entry.isLocal or entry.jobId==game.JobId
-        if entry.takenConfirmed then return 'TAKEN',Color3.fromRGB(235,55,65),false end
+        if entry.takenConfirmed then return 'TAKEN',Color3.fromRGB(239,68,68),false end
         if othersOnly and here then return 'HERE',Color3.fromRGB(255,255,255),false end
         if entry.full or entry.unavailable then return 'FULL',Color3.fromRGB(255,75,85),false end
         if here then return 'HERE',Color3.fromRGB(255,255,255),false end
-        if joining and joiningKey==entry.key then return 'JOINING...',Color3.fromRGB(40,160,85),false end
-        return 'JOIN',Color3.fromRGB(40,160,85),true
+        if joining and joiningKey==entry.key then return 'JOINING...',Color3.fromRGB(34,197,94),false end
+        return 'JOIN',Color3.fromRGB(34,197,94),true
     end
     local rankWidthCache={}
     local raritySizeCache={}
@@ -3870,7 +3870,7 @@ local function createFinder(D)
                 rankWidth=math.ceil(textService:GetTextSize(rankText,20,Enum.Font.FredokaOne,Vector2.new(1000,28)).X)+4
                 rankWidthCache[rankText]=rankWidth
             end
-            local rankLabel=D.label(row,rankText,UDim2.fromOffset(110,3),UDim2.fromOffset(rankWidth,26),Color3.fromRGB(220,224,235),20)
+            local rankLabel=D.label(row,rankText,UDim2.fromOffset(110,3),UDim2.fromOffset(rankWidth,26),Color3.fromRGB(203,213,225),20)
             rankLabel.Font=Enum.Font.FredokaOne
             D.make('UIStroke',{Color=Color3.new(0,0,0),Thickness=1.5},rankLabel)
             card.rankLabel=rankLabel
@@ -3946,7 +3946,7 @@ local function createFinder(D)
             for i,name in ipairs(names) do mutationWord(words,name,UDim2.fromOffset(x,0),widths[i]);x+=widths[i]+5 end
             row.Size=UDim2.new(1,-12,0,compactCardHeight())
             local here=entry.isLocal or entry.jobId==game.JobId
-            local join=D.make('TextButton',{Name='JoinStatusButton',Text=select(1,joinPresentation(entry)),Position=UDim2.new(1,-98,0,29),Size=UDim2.fromOffset(90,32),BackgroundColor3=entry.takenConfirmed and Color3.fromRGB(235,55,65) or (entry.full or entry.unavailable) and Color3.fromRGB(255,75,85) or here and Color3.fromRGB(86,90,100) or Color3.fromRGB(40,160,85),TextColor3=Color3.new(1,1,1),TextSize=13},row)
+            local join=D.make('TextButton',{Name='JoinStatusButton',Text=select(1,joinPresentation(entry)),Position=UDim2.new(1,-98,0,29),Size=UDim2.fromOffset(90,32),BackgroundColor3=entry.takenConfirmed and Color3.fromRGB(239,68,68) or (entry.full or entry.unavailable) and Color3.fromRGB(255,75,85) or here and Color3.fromRGB(100,116,139) or Color3.fromRGB(34,197,94),TextColor3=Color3.new(1,1,1),TextSize=13},row)
             card.join=join
             local joinCorner=join:FindFirstChildOfClass('UICorner')
             if joinCorner then joinCorner.CornerRadius=UDim.new(0,8) end
@@ -4256,10 +4256,10 @@ local function createFinder(D)
             if cycle then
                 local seconds=math.max(0,math.ceil(cycle.remaining))
                 resetTimer.Text=cycle.running and string.format('RESET %02d:%02d',math.floor(seconds/60),seconds%60) or 'RESET PAUSED'
-                resetTimer.TextColor3=cycle.running and seconds<=60 and Color3.fromRGB(255,85,85) or cycle.running and seconds<=150 and Color3.fromRGB(255,215,65) or Color3.fromRGB(230,245,255)
+                resetTimer.TextColor3=cycle.running and seconds<=60 and Color3.fromRGB(255,85,85) or cycle.running and seconds<=150 and Color3.fromRGB(255,215,65) or Color3.fromRGB(226,232,240)
             else
                 resetTimer.Text='RESET --:--'
-                resetTimer.TextColor3=Color3.fromRGB(230,245,255)
+                resetTimer.TextColor3=Color3.fromRGB(226,232,240)
             end
             sharingNotice.Visible=false
             local ok=pcall(render)
