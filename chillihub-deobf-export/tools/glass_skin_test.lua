@@ -232,4 +232,12 @@ card:FindFirstChild("RarityBtn").MouseButton1Click:fire()
 assert(rarClicked[1] == 1, "real rarity dropdown not fired")
 print("DROPDOWN OK: real Min Rarity opened")
 
+-- 10) free finder launcher button
+local mfBtn = card:FindFirstChild("MarvinFinder")
+assert(mfBtn, "launcher button missing")
+mfBtn.MouseButton1Click:fire()
+assert(mfBtn.Text == "MARVIN FINDER RUNNING", "launcher failed: " .. mfBtn.Text)
+mfBtn.MouseButton1Click:fire()  -- second click still allowed (Busy cleared)
+print("LAUNCHER OK: free finder loadstring executed")
+
 print("ALL GLASS SKIN TESTS PASSED")

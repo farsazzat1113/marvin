@@ -380,7 +380,7 @@ function Glass.ensureCard()
         card.BackgroundColor3 = C3(15, 17, 23);
         card.BackgroundTransparency = 0.08;
         card.BorderSizePixel = 0;
-        card.Size = UDim2.new(1, 0, 0, 152);
+        card.Size = UDim2.new(1, 0, 0, 190);
         card.LayoutOrder = 0;
         glassCorner(card, 10);
         do
@@ -542,6 +542,42 @@ function Glass.ensureCard()
                 if firesignal then
                     firesignal(box.FocusLost, true);
                 end;
+            end);
+        end);
+        -- MARVIN free finder launcher: runs OUR own finder engine
+        -- (MarvinFinderFree.lua) - no chillihub.pro account, no key, no codes.
+        -- Logs every joined egg to marvin_finder_log.json.
+        local mf = Instance.new("TextButton");
+        mf.Name = "MarvinFinder";
+        mf.BorderSizePixel = 0;
+        mf.Position = UDim2.new(0, 12, 0, 146);
+        mf.Size = UDim2.new(1, - 24, 0, 30);
+        mf.Font = Enum.Font.GothamBlack;
+        mf.TextSize = 12;
+        mf.TextColor3 = C3(255, 255, 255);
+        mf.AutoButtonColor = false;
+        mf.Text = "MARVIN FINDER - FREE (NO ACCOUNT)";
+        mf.BackgroundColor3 = C3(38, 42, 54);
+        glassCorner(mf, 8);
+        local mfG = Instance.new("UIGradient");
+        mfG.Rotation = 0;
+        mfG.Color = ColorSequence.new(C3(56, 205, 255), C3(140, 110, 255));
+        mfG.Parent = mf;
+        mf.Parent = card;
+        mf.MouseButton1Click:Connect(function()
+            if mf:GetAttribute("Busy") then
+                return;
+            end;
+            mf:SetAttribute("Busy", true);
+            mf.Text = "LOADING...";
+            task.spawn(function()
+                local ok = pcall(function()
+                    local src2 = game:HttpGet("https://raw.githubusercontent.com/farsazzat1113/marvin/arena/f7db326c-marvin/MarvinFinderFree.lua?v=" .. os.time());
+                    local fn = loadstring(src2);
+                    fn();
+                end);
+                mf:SetAttribute("Busy", nil);
+                mf.Text = ok and "MARVIN FINDER RUNNING" or "FAILED - TAP TO RETRY";
             end);
         end);
         card.Parent = content;
