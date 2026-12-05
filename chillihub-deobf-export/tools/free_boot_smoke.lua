@@ -40,7 +40,7 @@ instMT = {
         if k == "GetPropertyChangedSignal" then return function() return newSignal() end end
         if k == "GetPivot" then return function() return { Position = Vector3.new() } end end
         -- signals commonly accessed
-        if k == "MouseButton1Click" or k == "Activated" or k == "FocusLost" or k == "Destroying" or k == "MouseEnter" or k == "MouseLeave" or k == "Loaded" or k == "CharacterAdded" then return newSignal() end
+        if k == "MouseButton1Click" or k == "Activated" or k == "FocusLost" or k == "Destroying" or k == "MouseEnter" or k == "MouseLeave" or k == "Loaded" or k == "CharacterAdded" or k == "Heartbeat" or k == "RenderStepped" or k == "InputBegan" then return newSignal() end
         -- anything else: permissive callable stub
         return function() return nil end
     end,
