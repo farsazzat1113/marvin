@@ -4393,7 +4393,15 @@ do
         if type(getgenv) == "function" then runtimeEnv = getgenv() end
     end)
     local runningJob = "__MARVIN_RUNNING_JOB"
-    if type(runtimeEnv) == "table" and runtimeEnv[runningJob] == game.JobId then return end
+    if type(runtimeEnv) == "table" and runtimeEnv[runningJob] == game.JobId then
+        -- an older copy is already running in this server: kill it and replace
+        -- it with this one instead of silently doing nothing.
+        pcall(function()
+            if type(runtimeEnv.__UNKNOWN_STOP_ACTIVE) == "function" then runtimeEnv.__UNKNOWN_STOP_ACTIVE() end
+        end)
+        runtimeEnv[runningJob] = nil
+        task.wait(0.15)
+    end
     if type(runtimeEnv) == "table" then runtimeEnv[runningJob] = game.JobId end
     local bootOk, bootError = pcall(startUnknown)
     if not bootOk then

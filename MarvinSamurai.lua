@@ -122,7 +122,7 @@ startupNotice.ZIndex = 100
 startupNotice.Parent = gui
 Instance.new("UICorner", startupNotice).CornerRadius = UDim.new(0, 12)
 local startupStroke = Instance.new("UIStroke")
-startupStroke.Color = Color3.fromRGB(147, 92, 255)
+startupStroke.Color = Color3.fromRGB(212, 175, 55)
 startupStroke.Thickness = 1.5
 startupStroke.Parent = startupNotice
 
@@ -1781,17 +1781,17 @@ local function createFinder(D)
     --  wordmark shimmer, tactile button physics, and responsive entrance pop.
     --========================================================================--
     local Theme = {
-        bg        = Color3.fromRGB(8,8,10),     -- panel base obsidian purple
-        bgDeep    = Color3.fromRGB(7, 5, 16),      -- title bar
-        glass     = Color3.fromRGB(24, 18, 44),    -- resting control surface
-        glassHigh = Color3.fromRGB(38, 28, 68),    -- raised / input surface
-        accent    = Color3.fromRGB(147, 92, 255),  -- signature neon purple
-        accentHot = Color3.fromRGB(213, 96, 255),  -- bright hot magenta/purple
-        cyan      = Color3.fromRGB(56, 205, 255),  -- electric cyan
-        text      = Color3.fromRGB(245, 240, 255),
-        muted     = Color3.fromRGB(176, 162, 210),
-        green     = Color3.fromRGB(52, 235, 150),
-        tabActive = Color3.fromRGB(96, 58, 170),
+        bg        = Color3.fromRGB(10, 10, 12),   -- panel base ink black
+        bgDeep    = Color3.fromRGB(6, 6, 8),      -- title bar deepest ink
+        glass     = Color3.fromRGB(18, 18, 22),   -- resting control surface
+        glassHigh = Color3.fromRGB(26, 26, 32),   -- raised / input surface
+        accent    = Color3.fromRGB(212, 175, 55), -- samurai gold
+        accentHot = Color3.fromRGB(220, 38, 38),  -- crimson blade
+        cyan      = Color3.fromRGB(220, 38, 38),  -- crimson (was cyan)
+        text      = Color3.fromRGB(245, 240, 232),-- rice white
+        muted     = Color3.fromRGB(168, 162, 158),-- ash gray
+        green     = Color3.fromRGB(52, 235, 150), -- keep status green
+        tabActive = Color3.fromRGB(160, 30, 30),  -- blood red
     }
     D.theme = Theme
     local starTweens = {}
@@ -4410,7 +4410,15 @@ do
         if type(getgenv) == "function" then runtimeEnv = getgenv() end
     end)
     local runningJob = "__MARVIN_RUNNING_JOB"
-    if type(runtimeEnv) == "table" and runtimeEnv[runningJob] == game.JobId then return end
+    if type(runtimeEnv) == "table" and runtimeEnv[runningJob] == game.JobId then
+        -- an older copy is already running in this server: kill it and replace
+        -- it with this one instead of silently doing nothing.
+        pcall(function()
+            if type(runtimeEnv.__UNKNOWN_STOP_ACTIVE) == "function" then runtimeEnv.__UNKNOWN_STOP_ACTIVE() end
+        end)
+        runtimeEnv[runningJob] = nil
+        task.wait(0.15)
+    end
     if type(runtimeEnv) == "table" then runtimeEnv[runningJob] = game.JobId end
     local bootOk, bootError = pcall(startUnknown)
     if not bootOk then
