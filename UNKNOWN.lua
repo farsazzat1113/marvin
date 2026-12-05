@@ -1727,7 +1727,7 @@ local function createFinder(D)
     resetTimer.TextTruncate=Enum.TextTruncate.AtEnd
     resetTimer.Active=false
     local refreshing=false
-    local list=D.make('ScrollingFrame',{Position=UDim2.fromOffset(10,102),Size=UDim2.new(1,-20,1,-412),BackgroundTransparency=1,BorderSizePixel=0,AutomaticCanvasSize=Enum.AutomaticSize.None,CanvasSize=UDim2.new(),ScrollBarThickness=6,ScrollBarImageColor3=Color3.fromRGB(56,205,255),ScrollBarImageTransparency=0.1},panel)
+    local list=D.make('ScrollingFrame',{Position=UDim2.fromOffset(10,102),Size=UDim2.new(1,-20,1,-416),BackgroundTransparency=1,BorderSizePixel=0,AutomaticCanvasSize=Enum.AutomaticSize.None,CanvasSize=UDim2.new(),ScrollBarThickness=6,ScrollBarImageColor3=Color3.fromRGB(56,205,255),ScrollBarImageTransparency=0.1},panel)
     
     --========================================================================--
     --  [3] MARVIN GLASS PREMIUM ANIMATED THEME
@@ -2326,13 +2326,22 @@ local function createFinder(D)
         if type(writefile)~='function' then return end
         pcall(function() writefile(hopVisitedPath,Http:JSONEncode(hopVisited)) end)
     end
-    local hopFinderHeader=D.make('Frame',{Name='HopFinderHeader',Position=UDim2.new(0,10,1,-302),Size=UDim2.new(1,-20,0,28),BackgroundColor3=Color3.fromRGB(30,32,40),BorderSizePixel=0},panel)
-    D.make('UICorner',{CornerRadius=UDim.new(0,6)},hopFinderHeader)
-    local hopFinderStatus=D.label(hopFinderHeader,'HOP FINDER • OFF',UDim2.fromOffset(8,0),UDim2.new(1,-16,1,0),Color3.fromRGB(170,178,192),11)
+    local hopCard=D.make('Frame',{Name='HopFinderCard',Position=UDim2.new(0,10,1,-306),Size=UDim2.new(1,-20,0,162),BackgroundColor3=Color3.fromRGB(15,17,23),BackgroundTransparency=0.1,BorderSizePixel=0},panel)
+    D.make('UICorner',{CornerRadius=UDim.new(0,8)},hopCard)
+    local hopCardStroke=D.make('UIStroke',{Thickness=1.4,Color=Color3.fromRGB(255,255,255),Transparency=0.5},hopCard)
+    D.make('UIGradient',{Rotation=30,Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(56,205,255)),ColorSequenceKeypoint.new(0.55,Color3.fromRGB(140,110,255)),ColorSequenceKeypoint.new(1,Color3.fromRGB(255,110,180))})},hopCardStroke)
+    local hopTitle=D.label(hopCard,'HOP FINDER',UDim2.fromOffset(12,0),UDim2.fromOffset(88,30),Color3.fromRGB(255,255,255),13)
+    hopTitle.TextXAlignment=Enum.TextXAlignment.Left
+    hopTitle.Font=Enum.Font.GothamBlack
+    local hopDot=D.make('Frame',{Name='StatusDot',Position=UDim2.fromOffset(104,11),Size=UDim2.fromOffset(8,8),BackgroundColor3=Color3.fromRGB(120,126,140),BorderSizePixel=0},hopCard)
+    D.make('UICorner',{CornerRadius=UDim.new(1,0)},hopDot)
+    local hopFinderStatus=D.label(hopCard,'OFF',UDim2.fromOffset(116,0),UDim2.new(1,-128,0,30),Color3.fromRGB(170,178,192),11)
     hopFinderStatus.TextXAlignment=Enum.TextXAlignment.Left
+    hopFinderStatus.TextTruncate=Enum.TextTruncate.AtEnd
     local function setHopStatus(text,color)
-        hopFinderStatus.Text='HOP FINDER • '..text
+        hopFinderStatus.Text=text
         hopFinderStatus.TextColor3=color
+        hopDot.BackgroundColor3=color
     end
     local hopRarityOptions={{name='Any',rank=0},{name='Legendary',rank=5},{name='Mythic',rank=6},{name='Cosmic',rank=7},{name='Secret',rank=8},{name='Eternal',rank=9},{name='Divine',rank=10}}
     local hopRarityColors={Any=Color3.fromRGB(255,255,255),Legendary=Color3.fromRGB(255,170,60),Mythic=Color3.fromRGB(255,75,85),Cosmic=Color3.fromRGB(190,85,255),Secret=Color3.fromRGB(240,240,255),Eternal=Color3.fromRGB(218,202,236),Divine=Color3.fromRGB(255,205,55)}
@@ -2340,10 +2349,12 @@ local function createFinder(D)
         for _,opt in ipairs(hopRarityOptions) do if opt.rank==rank then return opt.name end end
         return 'Any'
     end
-    local hopRarityButton=D.make('TextButton',{Name='HopRarity',Text='',Position=UDim2.new(0,10,1,-266),Size=UDim2.new(0.5,-15,0,34),BackgroundColor3=Color3.fromRGB(67,70,80),TextColor3=Color3.new(1,1,1),TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0},panel)
-    D.make('UICorner',{CornerRadius=UDim.new(0,5)},hopRarityButton)
-    local hopModeButton=D.make('TextButton',{Name='HopMode',Text='',Position=UDim2.new(0.5,5,1,-266),Size=UDim2.new(0.5,-15,0,34),BackgroundColor3=Color3.fromRGB(67,70,80),TextColor3=Color3.new(1,1,1),TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0},panel)
-    D.make('UICorner',{CornerRadius=UDim.new(0,5)},hopModeButton)
+    local hopRarityButton=D.make('TextButton',{Name='HopRarity',Text='',Position=UDim2.fromOffset(10,36),Size=UDim2.new(0.5,-15,0,32),BackgroundColor3=Color3.fromRGB(38,42,54),TextColor3=Color3.new(1,1,1),TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0},hopCard)
+    D.make('UICorner',{CornerRadius=UDim.new(0,6)},hopRarityButton)
+    D.make('UIStroke',{Thickness=1,Color=Color3.fromRGB(255,255,255),Transparency=0.85},hopRarityButton)
+    local hopModeButton=D.make('TextButton',{Name='HopMode',Text='',Position=UDim2.new(0.5,5,0,36),Size=UDim2.new(0.5,-15,0,32),BackgroundColor3=Color3.fromRGB(38,42,54),TextColor3=Color3.new(1,1,1),TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0},hopCard)
+    D.make('UICorner',{CornerRadius=UDim.new(0,6)},hopModeButton)
+    D.make('UIStroke',{Thickness=1,Color=Color3.fromRGB(255,255,255),Transparency=0.85},hopModeButton)
     local function paintHopControls()
         local name=hopRarityName(hopMinTier)
         hopRarityButton.Text='RARITY: '..name:upper()
@@ -2368,12 +2379,14 @@ local function createFinder(D)
         paintHopControls()
         saveSettings()
     end)
-    local hopValueFrame=D.make('Frame',{Name='HopMinValue',Position=UDim2.new(0,10,1,-228),Size=UDim2.new(1,-20,0,34),BackgroundColor3=Color3.fromRGB(67,70,80),BorderSizePixel=0},panel)
+    local hopValueFrame=D.make('Frame',{Name='HopMinValue',Position=UDim2.fromOffset(10,74),Size=UDim2.new(1,-20,0,32),BackgroundColor3=Color3.fromRGB(38,42,54),BorderSizePixel=0},hopCard)
     D.make('UICorner',{CornerRadius=UDim.new(0,6)},hopValueFrame)
-    local hopValueLabel=D.label(hopValueFrame,'HOP MIN VALUE (/s)',UDim2.fromOffset(8,0),UDim2.new(0.62,-8,1,0),Color3.new(1,1,1),11)
+    D.make('UIStroke',{Thickness=1,Color=Color3.fromRGB(255,255,255),Transparency=0.85},hopValueFrame)
+    local hopValueLabel=D.label(hopValueFrame,'HOP MIN VALUE (/s)',UDim2.fromOffset(10,0),UDim2.new(0.62,-10,1,0),Color3.fromRGB(205,212,228),11)
     hopValueLabel.TextXAlignment=Enum.TextXAlignment.Left
-    local hopValueInput=D.make('TextBox',{Name='HopMinValueInput',Text=hopMinValue>0 and string.format('%g',hopMinValue) or '',PlaceholderText='Any (ex: 1.5B)',ClearTextOnFocus=false,Position=UDim2.new(0.64,0,0,3),Size=UDim2.new(0.36,-5,1,-6),BackgroundColor3=Color3.fromRGB(45,90,175),TextColor3=Color3.new(1,1,1),PlaceholderColor3=Color3.fromRGB(205,210,220),TextSize=13,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Center,BorderSizePixel=0},hopValueFrame)
+    local hopValueInput=D.make('TextBox',{Name='HopMinValueInput',Text=hopMinValue>0 and string.format('%g',hopMinValue) or '',PlaceholderText='Any (ex: 1.5B)',ClearTextOnFocus=false,Position=UDim2.new(0.64,0,0,4),Size=UDim2.new(0.36,-14,1,-8),BackgroundColor3=Color3.fromRGB(22,25,34),TextColor3=Color3.new(1,1,1),PlaceholderColor3=Color3.fromRGB(150,158,175),TextSize=13,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Center,BorderSizePixel=0},hopValueFrame)
     D.make('UICorner',{CornerRadius=UDim.new(0,5)},hopValueInput)
+    D.make('UIStroke',{Thickness=1,Color=Color3.fromRGB(56,205,255),Transparency=0.7},hopValueInput)
     hopValueInput.FocusLost:Connect(function()
         local text=hopValueInput.Text:match('^%s*(.-)%s*$')
         if text=='' then
@@ -2391,11 +2404,12 @@ local function createFinder(D)
             queryStatus='Hop value examples: 500M, 1.5B, 2T'
         end
     end)
-    local hopFinderToggle=D.make('TextButton',{Name='HopFinderToggle',Text='',Position=UDim2.new(0,10,1,-190),Size=UDim2.new(1,-20,0,34),BackgroundColor3=Color3.fromRGB(200,45,45),TextColor3=Color3.new(1,1,1),TextSize=13,Font=Enum.Font.GothamBold},panel)
-    D.make('UICorner',{CornerRadius=UDim.new(0,6)},hopFinderToggle)
+    local hopFinderToggle=D.make('TextButton',{Name='HopFinderToggle',Text='',Position=UDim2.fromOffset(10,112),Size=UDim2.new(1,-20,0,38),BackgroundColor3=Color3.fromRGB(255,255,255),TextColor3=Color3.new(1,1,1),TextSize=13,Font=Enum.Font.GothamBlack,BorderSizePixel=0},hopCard)
+    D.make('UICorner',{CornerRadius=UDim.new(0,7)},hopFinderToggle)
+    local hopToggleGradient=D.make('UIGradient',{Rotation=90,Color=ColorSequence.new(Color3.fromRGB(205,52,52),Color3.fromRGB(140,26,36))},hopFinderToggle)
     local function paintHopFinder()
         hopFinderToggle.Text=hopFinderEnabled and 'AUTO HOP FINDER: ON' or 'AUTO HOP FINDER: OFF'
-        hopFinderToggle.BackgroundColor3=hopFinderEnabled and Color3.fromRGB(30,165,85) or Color3.fromRGB(200,45,45)
+        hopToggleGradient.Color=ColorSequence.new(hopFinderEnabled and Color3.fromRGB(34,180,92) or Color3.fromRGB(205,52,52),hopFinderEnabled and Color3.fromRGB(18,118,58) or Color3.fromRGB(140,26,36))
     end
     paintHopFinder()
     hopFinderToggle.Activated:Connect(function()
